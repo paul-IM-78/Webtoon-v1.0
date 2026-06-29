@@ -9,6 +9,42 @@ import { useI18n } from '@/i18n/I18nProvider';
 import { apiUrl } from '@/lib/api';
 import { authHeaders, getAuthSession } from '@/lib/auth';
 
+const RECENT_EPISODES_STORAGE_KEY = 'ktoon.recentEpisodes';
+
+interface RecentEpisodeRecord {
+  seriesId: string;
+  episodeId: string;
+  scrollPosition: number;
+  updatedAt: string;
+}
+
+type RecentEpisodeStore = Record<string, RecentEpisodeRecord>;
+
+function saveRecentEpisode(
+  seriesId: string,
+  episodeId: string,
+  scrollPosition: number,
+) {
+  if (typeof window === 'undefined') return;
+
+  try {
+    const raw = window.localStorage.getItem(RECENT_EPISODES_STORAGE_KEY);
+    const store = raw ? (JSON.parse(raw) as RecentEpisodeStore) : {};
+    store[seriesId] = {
+      seriesId,
+      episodeId,
+      scrollPosition,
+      updatedAt: new Date().toISOString(),
+    };
+    window.localStorage.setItem(
+      RECENT_EPISODES_STORAGE_KEY,
+      JSON.stringify(store),
+    );
+  } catch {
+    window.localStorage.removeItem(RECENT_EPISODES_STORAGE_KEY);
+  }
+}
+
 export default function WebtoonViewerPage() {
   const params = useParams();
   const router = useRouter();
@@ -65,6 +101,10 @@ export default function WebtoonViewerPage() {
     return () => window.clearTimeout(timeoutId);
   }, [isLoadingImages, resumePosition]);
 
+  useEffect(() => {
+    saveRecentEpisode(seriesId, episodeId, 0);
+  }, [episodeId, seriesId]);
+
   // Handle Scroll to hide/show navbar and save history
   useEffect(() => {
     let timeoutId: NodeJS.Timeout;
@@ -85,6 +125,8 @@ export default function WebtoonViewerPage() {
       // Save Read History (Debounced)
       clearTimeout(timeoutId);
       timeoutId = setTimeout(() => {
+        saveRecentEpisode(seriesId, episodeId, currentScrollY);
+
         const authSession = getAuthSession();
         if (!authSession) return;
 
@@ -107,7 +149,7 @@ export default function WebtoonViewerPage() {
       window.removeEventListener('scroll', handleScroll);
       clearTimeout(timeoutId);
     };
-  }, [lastScrollY, episodeId]);
+  }, [lastScrollY, episodeId, seriesId]);
 
   const handlePaymentSuccess = () => {
     // Add logic to fetch next episode or unlock the blurred portion

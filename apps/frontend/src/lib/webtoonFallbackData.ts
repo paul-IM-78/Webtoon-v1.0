@@ -32,6 +32,10 @@ export interface WebtoonDetail {
   isWaitFree: boolean;
   seoTitle: string | null;
   seoDescription: string | null;
+  isFavorite?: boolean;
+  lastReadEpisodeId?: string | null;
+  firstEpisodeId?: string | null;
+  latestEpisodeId?: string | null;
 }
 
 export interface EpisodeItem {
@@ -79,6 +83,10 @@ export const DEV_FALLBACK_WEBTOON_DETAIL: WebtoonDetail = {
   isWaitFree: true,
   seoTitle: "혼자만 레벨업",
   seoDescription: "K-TOON 개발 fallback 웹툰 상세 데이터",
+  isFavorite: false,
+  lastReadEpisodeId: null,
+  firstEpisodeId: "ep-1",
+  latestEpisodeId: "ep-20",
 };
 
 export const DEV_FALLBACK_EPISODES: EpisodeItem[] = Array.from({ length: 20 }, (_, i) => {
