@@ -17,25 +17,25 @@ datasource db {
 
 /// 유저 역할 (다중 권한 확장 대비 — 초기는 단일 역할)
 enum Role {
-  USER           // 일반 독자
-  ARTIST         // 웹툰 작가
-  AGENCY_ADMIN   // 소속사 관리자
-  SUPER_ADMIN    // 최고 관리자
+  USER // 일반 독자
+  ARTIST // 웹툰 작가
+  AGENCY_ADMIN // 소속사 관리자
+  SUPER_ADMIN // 최고 관리자
 }
 
 /// 지원 언어 (글로벌 4개 시장)
 enum Language {
-  KO   // 한국어
-  EN   // English
-  PT   // Português (Brasil)
-  JA   // 日本語
+  KO // 한국어
+  EN // English
+  PT // Português (Brasil)
+  JA // 日本語
 }
 
 /// 결제 수단 (하이브리드)
 enum PaymentMethod {
-  CASH   // 은행 이체 / PIX (브라질)
-  CARD   // 신용/체크카드
-  KTN    // K-TOON 토큰 (솔라나)
+  CASH // 은행 이체 / PIX (브라질)
+  CARD // 신용/체크카드
+  KTN // K-TOON 토큰 (솔라나)
 }
 
 /// 결제 상태
@@ -54,6 +54,17 @@ enum SeriesStatus {
   HIATUS
 }
 
+enum UpdateDay {
+  MON
+  TUE
+  WED
+  THU
+  FRI
+  SAT
+  SUN
+  IRREGULAR
+}
+
 /// 에피소드 열람 유형
 enum EpisodeAccessType {
   FREE
@@ -63,11 +74,11 @@ enum EpisodeAccessType {
 /// KTN 거래 유형 (온체인/오프체인 겸용)
 enum KtnTransactionType {
   REFUND
-  DEPOSIT       // 외부 → 플랫폼 오프체인 잔액
-  WITHDRAWAL    // 오프체인 잔액 → 외부 지갑
-  PURCHASE      // 에피소드 구매
-  SETTLEMENT    // 작가/소속사 정산
-  REWARD        // 보상 지급
+  DEPOSIT // 외부 → 플랫폼 오프체인 잔액
+  WITHDRAWAL // 오프체인 잔액 → 외부 지갑
+  PURCHASE // 에피소드 구매
+  SETTLEMENT // 작가/소속사 정산
+  REWARD // 보상 지급
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -75,21 +86,21 @@ enum KtnTransactionType {
 // ────────────────────────────────────────────────────────────────────────────
 
 model User {
-  id              String    @id @default(cuid())
-  email           String    @unique
-  passwordHash    String?
-  nickname        String    @unique
-  role            Role      @default(USER)
-  preferredLang   Language  @default(KO)
-  avatarUrl       String?
+  id            String   @id @default(cuid())
+  email         String   @unique
+  passwordHash  String?
+  nickname      String   @unique
+  role          Role     @default(USER)
+  preferredLang Language @default(KO)
+  avatarUrl     String?
 
   // ── Web3 지갑 ──
-  walletAddress   String?   @unique   /// 솔라나 지갑 공개키
-  ktnBalance      Decimal   @default(0) @db.Decimal(20, 8)   /// 오프체인 KTN 잔액
+  walletAddress String? @unique /// 솔라나 지갑 공개키
+  ktnBalance    Decimal @default(0) @db.Decimal(20, 8) /// 오프체인 KTN 잔액
 
   // ── OAuth 프로바이더 (확장 대비) ──
-  oauthProvider   String?
-  oauthId         String?
+  oauthProvider String?
+  oauthId       String?
 
   // ── 관계 ──
   artistProfile   ArtistProfile?
@@ -99,8 +110,8 @@ model User {
   readHistory     ReadHistory[]
   favorites       Favorite[]
 
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([email])
   @@index([walletAddress])
@@ -112,50 +123,50 @@ model User {
 
 /// 소속사 (Agency): 여러 ArtistGroup을 관리
 model WalletAuthNonce {
-  id              String    @id @default(cuid())
-  walletAddress   String
-  nonce           String    @unique
-  message         String
-  expiresAt       DateTime
-  consumedAt      DateTime?
-  createdAt       DateTime  @default(now())
+  id            String    @id @default(cuid())
+  walletAddress String
+  nonce         String    @unique
+  message       String
+  expiresAt     DateTime
+  consumedAt    DateTime?
+  createdAt     DateTime  @default(now())
 
   @@index([walletAddress])
   @@index([expiresAt])
 }
 
 model Agency {
-  id              String    @id @default(cuid())
-  name            String    @unique
-  businessNumber  String?   @unique   /// 사업자등록번호
+  id             String  @id @default(cuid())
+  name           String  @unique
+  businessNumber String? @unique /// 사업자등록번호
 
   // ── Web3 지갑 ──
-  walletAddress   String?   @unique
-  ktnBalance      Decimal   @default(0) @db.Decimal(20, 8)
+  walletAddress String? @unique
+  ktnBalance    Decimal @default(0) @db.Decimal(20, 8)
 
   // ── 정산 비율 (소속사 몫, 0–10000 basis points → 0.00%–100.00%) ──
-  agencyShareBps  Int       @default(3000)   /// 기본 30%
+  agencyShareBps Int @default(3000) /// 기본 30%
 
   // ── 관계 ──
-  artistGroups    ArtistGroup[]
-  agencyAdmins     AgencyAdmin[]
-  settlements     Settlement[]
+  artistGroups ArtistGroup[]
+  agencyAdmins AgencyAdmin[]
+  settlements  Settlement[]
 
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 /// 아티스트 그룹 (예: 유리상자, 만화팀 A 등)
 model AgencyAdmin {
-  id              String    @id @default(cuid())
-  userId          String
-  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  agencyId        String
-  agency          Agency    @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  agencyId String
+  agency   Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
 
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([userId, agencyId])
   @@index([userId])
@@ -163,56 +174,56 @@ model AgencyAdmin {
 }
 
 model ArtistGroup {
-  id              String    @id @default(cuid())
-  name            String
+  id   String @id @default(cuid())
+  name String
 
-  agencyId        String?
-  agency          Agency?    @relation(fields: [agencyId], references: [id])
+  agencyId String?
+  agency   Agency? @relation(fields: [agencyId], references: [id])
 
   // ── 관계 ──
-  members         ArtistProfile[]
-  series          Series[]
-  shareRules      GroupShareRule[]
+  members    ArtistProfile[]
+  series     Series[]
+  shareRules GroupShareRule[]
 
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([agencyId])
 }
 
 /// 그룹 내 개별 작가 정산 비율 규칙
 model GroupShareRule {
-  id              String    @id @default(cuid())
-  groupId         String
-  group           ArtistGroup @relation(fields: [groupId], references: [id])
+  id      String      @id @default(cuid())
+  groupId String
+  group   ArtistGroup @relation(fields: [groupId], references: [id])
 
   artistProfileId String
   artistProfile   ArtistProfile @relation(fields: [artistProfileId], references: [id])
 
   /// 그룹 수익 중 해당 작가의 몫 (basis points)
-  shareBps        Int       @default(5000)   /// 기본 50%
+  shareBps Int @default(5000) /// 기본 50%
 
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([groupId, artistProfileId])
 }
 
 /// 작가 프로필 (User 1:1 확장)
 model ArtistProfile {
-  id              String    @id @default(cuid())
-  userId          String    @unique
-  user            User      @relation(fields: [userId], references: [id])
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id])
 
-  penName         String
-  bio             String?
+  penName String
+  bio     String?
 
   // ── 소속 그룹 (다중 그룹 가능) ──
-  groups          ArtistGroup[]
-  shareRules      GroupShareRule[]
+  groups     ArtistGroup[]
+  shareRules GroupShareRule[]
 
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -220,96 +231,115 @@ model ArtistProfile {
 // ────────────────────────────────────────────────────────────────────────────
 
 model Series {
-  id              String       @id @default(cuid())
-  title           String
-  description     String?
-  coverImageUrl   String?
-  status          SeriesStatus @default(DRAFT)
+  id               String       @id @default(cuid())
+  slug             String       @unique
+  title            String
+  description      String?
+  shortDescription String?
+  coverImageUrl    String?
+  bannerImageUrl   String?
+  ageRating        String?
+  updateDay        UpdateDay?
+  viewCount        BigInt       @default(0)
+  likeCount        Int          @default(0)
+  favoriteCount    Int          @default(0)
+  ratingAverage    Decimal      @default(0) @db.Decimal(3, 2)
+  ratingCount      Int          @default(0)
+  isFeatured       Boolean      @default(false)
+  isWaitFree       Boolean      @default(false)
+  seoTitle         String?
+  seoDescription   String?
+  status           SeriesStatus @default(DRAFT)
 
   // ── 원본 언어 & 번역 메타 ──
-  originalLang    Language     @default(KO)
+  originalLang Language @default(KO)
 
   // ── 작가 그룹 귀속 ──
-  artistGroupId   String
-  artistGroup     ArtistGroup  @relation(fields: [artistGroupId], references: [id])
+  artistGroupId String
+  artistGroup   ArtistGroup @relation(fields: [artistGroupId], references: [id])
 
   // ── 관계 ──
-  episodes        Episode[]
-  genres          Genre[]
-  favorites       Favorite[]
+  episodes  Episode[]
+  genres    Genre[]
+  favorites Favorite[]
 
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([artistGroupId])
   @@index([status])
+  @@index([updateDay])
+  @@index([isFeatured])
+  @@index([isWaitFree])
+  @@index([viewCount])
+  @@index([ratingAverage])
 }
 
 model Episode {
-  id              String         @id @default(cuid())
-  seriesId        String
-  series          Series         @relation(fields: [seriesId], references: [id])
+  id       String @id @default(cuid())
+  seriesId String
+  series   Series @relation(fields: [seriesId], references: [id])
 
-  episodeNumber   Int
-  title           String
-  accessType      EpisodeAccessType @default(FREE)
+  episodeNumber Int
+  title         String
+  accessType    EpisodeAccessType @default(FREE)
 
   // ── 가격 (법정화폐 기준 + KTN 환산용) ──
-  priceFiat       Decimal?       @db.Decimal(10, 2)   /// USD 기준 가격
-  priceKtn        Decimal?       @db.Decimal(20, 8)   /// KTN 기준 가격 (환율 스냅샷)
+  priceFiat Decimal? @db.Decimal(10, 2) /// USD 기준 가격
+  priceKtn  Decimal? @db.Decimal(20, 8) /// KTN 기준 가격 (환율 스냅샷)
 
   // ── 분할 이미지 저장 경로 (S3 prefix) ──
   /// 이미지 URL 목록이 없을 때만 사용하는 개발용 fallback prefix입니다.
-  imagePrefix     String?
+  imagePrefix String?
 
   // ── 관계 ──
-  images          EpisodeImage[]
-  payments        Payment[]
-  readHistory     ReadHistory[]
+  images      EpisodeImage[]
+  payments    Payment[]
+  readHistory ReadHistory[]
 
-  publishedAt     DateTime?
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   @@unique([seriesId, episodeNumber])
   @@index([seriesId])
 }
 
 model EpisodeImage {
-  id              String    @id @default(cuid())
-  episodeId       String
-  episode         Episode   @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  id        String  @id @default(cuid())
+  episodeId String
+  episode   Episode @relation(fields: [episodeId], references: [id], onDelete: Cascade)
 
   /// 실제 렌더링에 사용할 절대 URL입니다. S3/CloudFront 도입 후 CloudFront URL을 저장합니다.
-  url             String
+  url        String
   /// S3 object key 등 원본 저장소 경로입니다. 외부 URL만 있는 개발 데이터에서는 null일 수 있습니다.
-  storageKey      String?
-  sortOrder       Int
-  width           Int?
-  height          Int?
+  storageKey String?
+  sortOrder  Int
+  width      Int?
+  height     Int?
 
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([episodeId, sortOrder])
   @@index([episodeId])
 }
 
 model Genre {
-  id              String    @id @default(cuid())
-  name            String    @unique
-  series          Series[]
+  id     String   @id @default(cuid())
+  name   String   @unique
+  series Series[]
 }
 
 model Favorite {
-  id              String    @id @default(cuid())
-  userId          String
-  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  seriesId        String
-  series          Series    @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  seriesId String
+  series   Series @relation(fields: [seriesId], references: [id], onDelete: Cascade)
 
-  createdAt       DateTime  @default(now())
+  createdAt DateTime @default(now())
 
   @@unique([userId, seriesId])
   @@index([userId])
@@ -321,39 +351,39 @@ model Favorite {
 // ────────────────────────────────────────────────────────────────────────────
 
 model Payment {
-  id              String        @id @default(cuid())
-  userId          String
-  user            User          @relation(fields: [userId], references: [id])
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
 
-  episodeId       String
-  episode         Episode       @relation(fields: [episodeId], references: [id])
+  episodeId String
+  episode   Episode @relation(fields: [episodeId], references: [id])
 
   // ── 결제 메타 ──
-  method          PaymentMethod
-  status          PaymentStatus @default(PENDING)
+  method PaymentMethod
+  status PaymentStatus @default(PENDING)
 
   /// 실제 청구 금액 (법정화폐일 경우 USD, KTN이면 토큰 수량)
-  amount          Decimal       @db.Decimal(20, 8)
+  amount Decimal @db.Decimal(20, 8)
 
   /// 결제 시점의 KTN↔USD 환율 스냅샷 (추후 정산 시 기준)
-  ktnExchangeRate Decimal?      @db.Decimal(20, 8)
+  ktnExchangeRate Decimal? @db.Decimal(20, 8)
 
   /// 외부 결제 게이트웨이 트랜잭션 ID (Stripe, PIX 등)
-  externalTxId    String?
+  externalTxId String?
 
   /// 솔라나 온체인 트랜잭션 시그니처 (KTN 결제 시)
-  solanaTxSig     String?
+  solanaTxSig String?
 
   // ── 브라질 PIX 전용 필드 ──
   refundExternalTxId String?
-  refundReason   String?
-  refundedAt     DateTime?
+  refundReason       String?
+  refundedAt         DateTime?
 
-  pixKey          String?
-  pixEndToEndId   String?
+  pixKey        String?
+  pixEndToEndId String?
 
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([userId])
   @@index([episodeId])
@@ -365,25 +395,25 @@ model Payment {
 // ────────────────────────────────────────────────────────────────────────────
 
 model KtnTransaction {
-  id              String             @id @default(cuid())
-  userId          String
-  user            User               @relation(fields: [userId], references: [id])
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
 
-  type            KtnTransactionType
-  amount          Decimal            @db.Decimal(20, 8)
+  type   KtnTransactionType
+  amount Decimal            @db.Decimal(20, 8)
 
   /// 거래 전후 잔액 (감사 추적)
-  balanceBefore   Decimal            @db.Decimal(20, 8)
-  balanceAfter    Decimal            @db.Decimal(20, 8)
+  balanceBefore Decimal @db.Decimal(20, 8)
+  balanceAfter  Decimal @db.Decimal(20, 8)
 
   /// 관련 솔라나 트랜잭션 시그니처
-  solanaTxSig     String?
+  solanaTxSig String?
   /// 관련 Payment ID
-  paymentId       String?
+  paymentId   String?
 
-  memo            String?
+  memo String?
 
-  createdAt       DateTime           @default(now())
+  createdAt DateTime @default(now())
 
   @@index([userId])
   @@index([type])
@@ -395,29 +425,29 @@ model KtnTransaction {
 // ────────────────────────────────────────────────────────────────────────────
 
 model Settlement {
-  id              String    @id @default(cuid())
+  id String @id @default(cuid())
 
   /// 정산 대상 소속사
-  agencyId        String?
-  agency          Agency?   @relation(fields: [agencyId], references: [id])
+  agencyId String?
+  agency   Agency? @relation(fields: [agencyId], references: [id])
 
   /// 정산 기간
-  periodStart     DateTime
-  periodEnd       DateTime
+  periodStart DateTime
+  periodEnd   DateTime
 
   /// 총 매출 (USD 환산)
-  totalRevenue    Decimal   @db.Decimal(20, 8)
+  totalRevenue Decimal @db.Decimal(20, 8)
   /// 플랫폼 수수료
-  platformFee     Decimal   @db.Decimal(20, 8)
+  platformFee  Decimal @db.Decimal(20, 8)
   /// 소속사 몫
-  agencyPayout    Decimal   @db.Decimal(20, 8)
+  agencyPayout Decimal @db.Decimal(20, 8)
   /// 작가(그룹) 몫 합계
-  artistPayout    Decimal   @db.Decimal(20, 8)
+  artistPayout Decimal @db.Decimal(20, 8)
 
   /// KTN 자동 전송 트랜잭션 시그니처
   solanaTxSig     String?
   payouts         SettlementPayout[]
-  status          SettlementStatus @default(PENDING)
+  status          SettlementStatus   @default(PENDING)
   requestedBy     String?
   approvedBy      String?
   approvedAt      DateTime?
@@ -426,9 +456,9 @@ model Settlement {
   rejectionReason String?
   failureReason   String?
 
-  settledAt       DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  settledAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   @@index([agencyId])
   @@index([periodStart, periodEnd])
@@ -445,9 +475,9 @@ enum SettlementStatus {
 }
 
 model SettlementPayout {
-  id              String              @id @default(cuid())
-  settlementId    String
-  settlement      Settlement          @relation(fields: [settlementId], references: [id], onDelete: Cascade)
+  id           String     @id @default(cuid())
+  settlementId String
+  settlement   Settlement @relation(fields: [settlementId], references: [id], onDelete: Cascade)
 
   recipientType   SettlementRecipientType
   agencyId        String?
@@ -455,16 +485,16 @@ model SettlementPayout {
   userId          String?
   walletAddress   String
 
-  shareBps        Int?
-  amountUsd       Decimal             @db.Decimal(20, 8)
-  amountKtn       Decimal?            @db.Decimal(20, 8)
-  solanaTxSig     String?
-  status          SettlementPayoutStatus @default(PENDING)
-  failureReason   String?
-  paidAt          DateTime?
+  shareBps      Int?
+  amountUsd     Decimal                @db.Decimal(20, 8)
+  amountKtn     Decimal?               @db.Decimal(20, 8)
+  solanaTxSig   String?
+  status        SettlementPayoutStatus @default(PENDING)
+  failureReason String?
+  paidAt        DateTime?
 
-  createdAt       DateTime            @default(now())
-  updatedAt       DateTime            @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([settlementId])
   @@index([recipientType])
@@ -567,18 +597,18 @@ model OpsSetting {
 // ────────────────────────────────────────────────────────────────────────────
 
 model ReadHistory {
-  id              String    @id @default(cuid())
-  userId          String
-  user            User      @relation(fields: [userId], references: [id])
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
 
-  episodeId       String
-  episode         Episode   @relation(fields: [episodeId], references: [id])
+  episodeId String
+  episode   Episode @relation(fields: [episodeId], references: [id])
 
   /// 마지막 읽은 스크롤 위치 (퍼센트)
-  scrollPosition  Float     @default(0)
+  scrollPosition Float @default(0)
 
-  readAt          DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  readAt    DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([userId, episodeId])
   @@index([userId])
@@ -589,21 +619,21 @@ model ReadHistory {
 // ────────────────────────────────────────────────────────────────────────────
 
 model KtnExchangeRate {
-  id              String    @id @default(cuid())
+  id String @id @default(cuid())
 
   /// 1 KTN = ? USD
-  rateUsd         Decimal   @db.Decimal(20, 8)
+  rateUsd Decimal  @db.Decimal(20, 8)
   /// 1 KTN = ? BRL (브라질 헤알)
-  rateBrl         Decimal?  @db.Decimal(20, 8)
+  rateBrl Decimal? @db.Decimal(20, 8)
   /// 1 KTN = ? JPY
-  rateJpy         Decimal?  @db.Decimal(20, 8)
+  rateJpy Decimal? @db.Decimal(20, 8)
   /// 1 KTN = ? KRW
-  rateKrw         Decimal?  @db.Decimal(20, 8)
+  rateKrw Decimal? @db.Decimal(20, 8)
 
   /// 스냅샷 출처 (예: coingecko, jupiter)
-  source          String
+  source String
 
-  capturedAt      DateTime  @default(now())
+  capturedAt DateTime @default(now())
 
   @@index([capturedAt])
 }
@@ -679,12 +709,9 @@ model Transaction {
 
   /// Watchdog query: find stale PROCESSING transactions
   @@index([status, updatedAt], name: "idx_status_updated_at")
-
   /// Wallet history lookups
   @@index([walletAddress, createdAt], name: "idx_wallet_created_at")
-
   /// Transaction hash lookups for on-chain verification
   @@index([txHash], name: "idx_tx_hash")
-
   @@map("transactions")
 }

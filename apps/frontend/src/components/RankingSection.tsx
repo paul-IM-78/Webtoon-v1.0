@@ -6,10 +6,26 @@ import { Trophy, TrendingUp, ChevronLeft, ChevronRight, Star, Eye, Flame } from 
 
 interface RankingWebtoon {
   id: string;
+  slug?: string;
   title: string;
   author: string;
   genre: string;
+  genres?: string[];
   thumbnail: string;
+  coverImageUrl?: string | null;
+  shortDescription?: string | null;
+  bannerImageUrl?: string | null;
+  ageRating?: string | null;
+  updateDay?: string | null;
+  viewCount?: string;
+  likeCount?: number;
+  favoriteCount?: number;
+  ratingAverage?: number;
+  ratingCount?: number;
+  isFeatured?: boolean;
+  isWaitFree?: boolean;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
   rating: number;
   views: string;
   isNew?: boolean;

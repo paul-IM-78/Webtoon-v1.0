@@ -8,6 +8,7 @@ import {
   SeriesStatus,
   SettlementRecipientType,
   SettlementStatus,
+  UpdateDay,
 } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import pg from 'pg';
@@ -66,48 +67,96 @@ const SERIES_FIXTURES = [
     author: 'Ilssa / Bazil',
     genre: 'Fantasy',
     thumbnail: 'https://picsum.photos/seed/ktoon-solo-knight/1200/600',
-    views: '1.8B',
-    rating: 9.5,
+    shortDescription: 'A fallen knight returns to rewrite a doomed timeline.',
+    updateDay: UpdateDay.MON,
+    viewCount: 1_820_000_000n,
+    likeCount: 248_000,
+    favoriteCount: 86_000,
+    ratingAverage: 9.5,
+    ratingCount: 42_000,
+    ageRating: '12+',
+    isFeatured: true,
+    isWaitFree: true,
   },
   {
     title: 'Omniscient Reader Viewpoint',
     author: 'Sing Shong',
     genre: 'Fantasy',
     thumbnail: 'https://picsum.photos/seed/ktoon-reader/300/400',
-    views: '5.1B',
-    rating: 9.9,
+    shortDescription: 'A reader survives inside the story only he knows.',
+    updateDay: UpdateDay.TUE,
+    viewCount: 5_120_000_000n,
+    likeCount: 612_000,
+    favoriteCount: 201_000,
+    ratingAverage: 9.9,
+    ratingCount: 88_000,
+    ageRating: '15+',
+    isFeatured: true,
+    isWaitFree: false,
   },
   {
     title: 'Lookism',
     author: 'Taejun Park',
     genre: 'Drama',
     thumbnail: 'https://picsum.photos/seed/ktoon-lookism/300/400',
-    views: '4.8B',
-    rating: 9.7,
+    shortDescription: 'A sharp social drama about identity, violence, and image.',
+    updateDay: UpdateDay.WED,
+    viewCount: 4_840_000_000n,
+    likeCount: 531_000,
+    favoriteCount: 178_000,
+    ratingAverage: 9.7,
+    ratingCount: 73_000,
+    ageRating: '15+',
+    isFeatured: false,
+    isWaitFree: true,
   },
   {
     title: 'Max Level Newbie',
     author: 'Sunghyun',
     genre: 'Game Fantasy',
     thumbnail: 'https://picsum.photos/seed/ktoon-newbie/300/400',
-    views: '720M',
-    rating: 9.0,
+    shortDescription: 'A streamer becomes the one player who can clear the tower.',
+    updateDay: UpdateDay.THU,
+    viewCount: 720_000_000n,
+    likeCount: 96_000,
+    favoriteCount: 31_000,
+    ratingAverage: 9.0,
+    ratingCount: 18_000,
+    ageRating: '12+',
+    isFeatured: false,
+    isWaitFree: true,
   },
   {
     title: 'Sweet Home',
     author: 'Kim Carnby / Hwang Youngchan',
     genre: 'Thriller',
     thumbnail: 'https://picsum.photos/seed/ktoon-sweet-home/300/400',
-    views: '3.2B',
-    rating: 9.5,
+    shortDescription: 'A survival thriller where inner monsters become real.',
+    updateDay: UpdateDay.FRI,
+    viewCount: 3_230_000_000n,
+    likeCount: 389_000,
+    favoriteCount: 121_000,
+    ratingAverage: 9.5,
+    ratingCount: 56_000,
+    ageRating: '18+',
+    isFeatured: true,
+    isWaitFree: false,
   },
   {
     title: 'Wind Breaker',
     author: 'Yongseok Jo',
     genre: 'Sports',
     thumbnail: 'https://picsum.photos/seed/ktoon-wind-breaker/300/400',
-    views: '1.2B',
-    rating: 9.1,
+    shortDescription: 'Street cycling, rivalry, and found-family momentum.',
+    updateDay: UpdateDay.SAT,
+    viewCount: 1_240_000_000n,
+    likeCount: 154_000,
+    favoriteCount: 48_000,
+    ratingAverage: 9.1,
+    ratingCount: 24_000,
+    ageRating: '12+',
+    isFeatured: false,
+    isWaitFree: false,
   },
 ] as const;
 
@@ -245,13 +294,42 @@ async function seedArtistProfile(artist: DevUser, artistGroupId: string) {
   return profile;
 }
 
+function toSlug(value: string) {
+  return value
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
+}
+
+function uniqueSlug(title: string, used: Set<string>) {
+  const base = toSlug(title) || 'series';
+  let slug = base;
+  let suffix = 2;
+
+  while (used.has(slug)) {
+    slug = `${base}-${suffix}`;
+    suffix += 1;
+  }
+
+  used.add(slug);
+  return slug;
+}
+
 async function seedSeries(
   artistGroupId: string,
   genreRecords: Record<string, { id: string }>,
 ) {
   const seededSeries = [];
+  const usedSlugs = new Set<string>();
 
   for (const data of SERIES_FIXTURES) {
+    const slug = uniqueSlug(data.title, usedSlugs);
+    const description = `${data.author}. ${data.shortDescription}`;
+    const seoDescription = data.shortDescription;
+
     const existing = await prisma.series.findFirst({
       where: { title: data.title },
     });
@@ -260,8 +338,22 @@ async function seedSeries(
       ? await prisma.series.update({
           where: { id: existing.id },
           data: {
-            description: `${data.author}. Views: ${data.views}, rating: ${data.rating}`,
+            slug,
+            description,
+            shortDescription: data.shortDescription,
             coverImageUrl: data.thumbnail,
+            bannerImageUrl: data.thumbnail,
+            ageRating: data.ageRating,
+            updateDay: data.updateDay,
+            viewCount: data.viewCount,
+            likeCount: data.likeCount,
+            favoriteCount: data.favoriteCount,
+            ratingAverage: data.ratingAverage,
+            ratingCount: data.ratingCount,
+            isFeatured: data.isFeatured,
+            isWaitFree: data.isWaitFree,
+            seoTitle: data.title,
+            seoDescription,
             status: SeriesStatus.ONGOING,
             originalLang: Language.KO,
             artistGroupId,
@@ -270,9 +362,23 @@ async function seedSeries(
         })
       : await prisma.series.create({
           data: {
+            slug,
             title: data.title,
-            description: `${data.author}. Views: ${data.views}, rating: ${data.rating}`,
+            description,
+            shortDescription: data.shortDescription,
             coverImageUrl: data.thumbnail,
+            bannerImageUrl: data.thumbnail,
+            ageRating: data.ageRating,
+            updateDay: data.updateDay,
+            viewCount: data.viewCount,
+            likeCount: data.likeCount,
+            favoriteCount: data.favoriteCount,
+            ratingAverage: data.ratingAverage,
+            ratingCount: data.ratingCount,
+            isFeatured: data.isFeatured,
+            isWaitFree: data.isWaitFree,
+            seoTitle: data.title,
+            seoDescription,
             status: SeriesStatus.ONGOING,
             originalLang: Language.KO,
             artistGroupId,

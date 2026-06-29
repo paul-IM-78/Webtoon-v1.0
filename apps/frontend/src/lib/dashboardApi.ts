@@ -19,9 +19,24 @@ export interface LibrarySummary {
 
 export interface LibrarySeries {
   id: string;
+  slug: string;
   title: string;
   description: string | null;
+  shortDescription: string | null;
   coverImageUrl: string | null;
+  bannerImageUrl: string | null;
+  ageRating: string | null;
+  updateDay: string | null;
+  viewCount: string;
+  likeCount: number;
+  favoriteCount: number;
+  ratingAverage: number;
+  ratingCount: number;
+  isFeatured: boolean;
+  isWaitFree: boolean;
+  seoTitle: string | null;
+  seoDescription: string | null;
+  views?: string;
   status: string;
   author: string;
   genres: string[];
@@ -68,9 +83,23 @@ export interface HistoryItem {
 
 export interface RankingWebtoon {
   id: string;
+  slug?: string;
   title: string;
   author: string;
   thumbnail: string | null;
+  shortDescription?: string | null;
+  bannerImageUrl?: string | null;
+  ageRating?: string | null;
+  updateDay?: string | null;
+  viewCount?: string;
+  likeCount?: number;
+  favoriteCount?: number;
+  ratingAverage?: number;
+  ratingCount?: number;
+  isFeatured?: boolean;
+  isWaitFree?: boolean;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
   genre: string;
   genres?: string[];
   status?: string;

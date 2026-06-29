@@ -3,19 +3,35 @@
 
 export interface WebtoonDetail {
   id: string;
+  slug: string;
   title: string;
   author: string;
   studio: string;
   genre: string[];
   rating: number;
+  ratingAverage: number;
+  ratingCount: number;
   totalViews: string;
+  viewCount: string;
   totalLikes: string;
+  likeCount: number;
   subscribers: string;
+  favoriteCount: number;
   synopsis: string;
+  shortDescription: string | null;
   poster: string;
+  coverImageUrl: string | null;
   banner: string;
-  status: "연재중" | "완결" | "휴재";
+  bannerImageUrl: string | null;
+  ageRating: string | null;
+  updateDay: "MON" | "TUE" | "WED" | "THU" | "FRI" | "SAT" | "SUN" | "IRREGULAR" | null;
+  status: string;
+  statusCode?: string;
   schedule: string;
+  isFeatured: boolean;
+  isWaitFree: boolean;
+  seoTitle: string | null;
+  seoDescription: string | null;
 }
 
 export interface EpisodeItem {
@@ -33,20 +49,36 @@ export interface EpisodeItem {
 
 export const DEV_FALLBACK_WEBTOON_DETAIL: WebtoonDetail = {
   id: "1",
+  slug: "solo-leveling",
   title: "혼자만 레벨업",
   author: "추공 / DUBU",
   studio: "유리상자 스튜디오",
   genre: ["액션", "판타지", "이세계"],
   rating: 9.8,
+  ratingAverage: 9.8,
+  ratingCount: 128000,
   totalViews: "4.2B",
+  viewCount: "4200000000",
   totalLikes: "12.8M",
+  likeCount: 12800000,
   subscribers: "890K",
+  favoriteCount: 890000,
   synopsis:
     "세상에서 가장 약한 E급 헌터, 성진우. 그에게 어느 날 이중 던전의 앞에서 신비한 시스템 창이 떠오른다. 그것은 그만을 위한 레벨업 퀘스트의 시작이었다. 모두가 잠든 사이, 혼자만의 레벨업이 시작된다.",
+  shortDescription: "가장 약한 헌터가 시스템과 함께 성장하는 액션 판타지.",
   poster: "https://picsum.photos/seed/poster1/400/560",
+  coverImageUrl: "https://picsum.photos/seed/poster1/400/560",
   banner: "https://picsum.photos/seed/banner1/1400/600",
+  bannerImageUrl: "https://picsum.photos/seed/banner1/1400/600",
+  ageRating: "15+",
+  updateDay: "WED",
   status: "연재중",
+  statusCode: "ONGOING",
   schedule: "매주 수요일",
+  isFeatured: true,
+  isWaitFree: true,
+  seoTitle: "혼자만 레벨업",
+  seoDescription: "K-TOON 개발 fallback 웹툰 상세 데이터",
 };
 
 export const DEV_FALLBACK_EPISODES: EpisodeItem[] = Array.from({ length: 20 }, (_, i) => {

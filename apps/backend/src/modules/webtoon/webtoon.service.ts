@@ -1,13 +1,12 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { Series, ArtistGroup, Genre, Prisma, SeriesStatus } from '@prisma/client';
+import { ArtistGroup, Genre, Prisma, Series, SeriesStatus } from '@prisma/client';
 
 type SeriesWithRelations = Series & {
   artistGroup: ArtistGroup | null;
   genres: Genre[];
 };
 
-/** 검색/필터링 파라미터 */
 interface SearchParams {
   search?: string;
   genre?: string;
@@ -17,24 +16,81 @@ interface SearchParams {
   limit?: number;
 }
 
+function compactCount(value: bigint | number | null | undefined): string {
+  const count = Number(value ?? 0);
+
+  if (count >= 1_000_000_000) return `${(count / 1_000_000_000).toFixed(1)}B`;
+  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`;
+  if (count >= 1_000) return `${(count / 1_000).toFixed(1)}K`;
+
+  return String(count);
+}
+
+function updateSchedule(updateDay: SeriesWithRelations['updateDay']) {
+  const labels: Record<NonNullable<SeriesWithRelations['updateDay']>, string> = {
+    MON: 'Every Monday',
+    TUE: 'Every Tuesday',
+    WED: 'Every Wednesday',
+    THU: 'Every Thursday',
+    FRI: 'Every Friday',
+    SAT: 'Every Saturday',
+    SUN: 'Every Sunday',
+    IRREGULAR: 'Irregular updates',
+  };
+
+  return updateDay ? labels[updateDay] : 'Update schedule TBD';
+}
+
+function statusLabel(status: SeriesStatus) {
+  switch (status) {
+    case 'COMPLETED':
+      return 'Completed';
+    case 'HIATUS':
+      return 'Hiatus';
+    case 'DRAFT':
+      return 'Draft';
+    case 'ONGOING':
+    default:
+      return 'Ongoing';
+  }
+}
+
+function formatSeriesCard(s: SeriesWithRelations) {
+  const ratingAverage = Number(s.ratingAverage ?? 0);
+
+  return {
+    id: s.id,
+    slug: s.slug,
+    title: s.title,
+    description: s.description,
+    shortDescription: s.shortDescription,
+    author: s.artistGroup?.name || 'Unknown',
+    thumbnail: s.coverImageUrl,
+    coverImageUrl: s.coverImageUrl,
+    bannerImageUrl: s.bannerImageUrl,
+    ageRating: s.ageRating,
+    updateDay: s.updateDay,
+    genre: s.genres[0]?.name || 'General',
+    genres: s.genres.map((g) => g.name),
+    status: s.status,
+    viewCount: s.viewCount.toString(),
+    likeCount: s.likeCount,
+    favoriteCount: s.favoriteCount,
+    ratingAverage,
+    ratingCount: s.ratingCount,
+    isFeatured: s.isFeatured,
+    isWaitFree: s.isWaitFree,
+    seoTitle: s.seoTitle,
+    seoDescription: s.seoDescription,
+    views: compactCount(s.viewCount),
+    rating: ratingAverage,
+  };
+}
+
 @Injectable()
 export class WebtoonService {
   constructor(private readonly prisma: PrismaService) {}
 
-  // ===========================================================================
-  // 검색 및 필터링
-  // ===========================================================================
-
-  /**
-   * 작품을 검색하고 필터링합니다.
-   *
-   * @param params.search  - 제목/작가명 검색어 (부분 일치, 대소문자 무시)
-   * @param params.genre   - 장르명 필터
-   * @param params.status  - 연재 상태 필터 (ONGOING, COMPLETED 등)
-   * @param params.sortBy  - 정렬 기준 (latest, popular, rating)
-   * @param params.page    - 페이지 번호 (1부터 시작, 기본 1)
-   * @param params.limit   - 페이지당 항목 수 (기본 20)
-   */
   async searchWebtoons(params: SearchParams = {}) {
     const {
       search,
@@ -45,7 +101,6 @@ export class WebtoonService {
       limit = 20,
     } = params;
 
-    // 1. 동적 WHERE 절 구성
     const where: Prisma.SeriesWhereInput = {};
 
     if (search && search.trim()) {
@@ -54,6 +109,9 @@ export class WebtoonService {
         { title: { contains: keyword, mode: 'insensitive' } },
         { artistGroup: { name: { contains: keyword, mode: 'insensitive' } } },
         { description: { contains: keyword, mode: 'insensitive' } },
+        { shortDescription: { contains: keyword, mode: 'insensitive' } },
+        { seoTitle: { contains: keyword, mode: 'insensitive' } },
+        { seoDescription: { contains: keyword, mode: 'insensitive' } },
       ];
     }
 
@@ -65,26 +123,14 @@ export class WebtoonService {
       where.status = status;
     }
 
-    // 2. 정렬 기준
-    let orderBy: Prisma.SeriesOrderByWithRelationInput;
-    switch (sortBy) {
-      case 'popular':
-        // views 데이터가 description에 포함되어 있으므로 createdAt 대체
-        orderBy = { createdAt: 'asc' };
-        break;
-      case 'rating':
-        orderBy = { createdAt: 'desc' };
-        break;
-      case 'latest':
-      default:
-        orderBy = { createdAt: 'desc' };
-        break;
-    }
+    const orderBy: Prisma.SeriesOrderByWithRelationInput =
+      sortBy === 'popular'
+        ? { viewCount: 'desc' }
+        : sortBy === 'rating'
+          ? { ratingAverage: 'desc' }
+          : { updatedAt: 'desc' };
 
-    // 3. 전체 개수 조회 (페이지네이션용)
     const totalCount = await this.prisma.series.count({ where });
-
-    // 4. 검색 결과 조회
     const skip = (page - 1) * limit;
     const results = await this.prisma.series.findMany({
       where,
@@ -97,22 +143,8 @@ export class WebtoonService {
       skip,
     });
 
-    const formatSeries = (s: SeriesWithRelations) => ({
-      id: s.id,
-      title: s.title,
-      author: s.artistGroup?.name || 'Unknown',
-      thumbnail: s.coverImageUrl,
-      genre: s.genres[0]?.name || '판타지',
-      genres: s.genres.map((g) => g.name),
-      status: s.status,
-      views:
-        (s.description || '').match(/조회수: ([\d.BKM]+)/)?.[1] || '0',
-      rating:
-        Number((s.description || '').match(/평점: ([\d.]+)/)?.[1]) || 0,
-    });
-
     return {
-      results: results.map(formatSeries),
+      results: results.map(formatSeriesCard),
       pagination: {
         page,
         limit,
@@ -123,55 +155,34 @@ export class WebtoonService {
     };
   }
 
-  /**
-   * 전체 장르 목록을 반환합니다.
-   */
   async getGenres(): Promise<Genre[]> {
     return this.prisma.genre.findMany({
       orderBy: { name: 'asc' },
     });
   }
 
-  // ===========================================================================
-  // 기존 메서드 (하위 호환)
-  // ===========================================================================
-
   async getWebtoons() {
-    // 1. Get Ranking (Order by ID/views in a real scenario)
     const ranking = await this.prisma.series.findMany({
       take: 10,
       include: {
         artistGroup: true,
         genres: true,
       },
-      orderBy: {
-        id: 'asc',
-      },
+      orderBy: [{ viewCount: 'desc' }, { ratingAverage: 'desc' }],
     });
 
-    // 2. Get Curation (Random or specific genre)
     const curation = await this.prisma.series.findMany({
       take: 5,
-      skip: 2, // just to show different data
       include: {
         artistGroup: true,
         genres: true,
       },
-    });
-
-    const formatSeries = (s: SeriesWithRelations) => ({
-      id: s.id,
-      title: s.title,
-      author: s.artistGroup?.name || 'Unknown',
-      thumbnail: s.coverImageUrl,
-      genre: s.genres[0]?.name || '판타지',
-      views: (s.description || '').match(/조회수: ([\d.BKM]+)/)?.[1] || '1.2B',
-      rating: Number((s.description || '').match(/평점: ([\d.]+)/)?.[1]) || 9.8,
+      orderBy: [{ isFeatured: 'desc' }, { ratingAverage: 'desc' }],
     });
 
     return {
-      ranking: ranking.map(formatSeries),
-      curation: curation.map(formatSeries),
+      ranking: ranking.map(formatSeriesCard),
+      curation: curation.map(formatSeriesCard),
     };
   }
 
@@ -191,29 +202,40 @@ export class WebtoonService {
       throw new NotFoundException('Series not found');
     }
 
-    const description = series.description || '';
+    const ratingAverage = Number(series.ratingAverage ?? 0);
 
     return {
       webtoon: {
         id: series.id,
+        slug: series.slug,
         title: series.title,
         author: series.artistGroup?.name || 'Unknown',
         studio: series.artistGroup?.name || 'K-TOON',
-        genre: series.genres.map((genre) => genre.name),
-        rating: Number(description.match(/평점: ([\d.]+)/)?.[1]) || 0,
-        totalViews: description.match(/조회수: ([\d.BKM]+)/)?.[1] || '0',
-        totalLikes: '0',
-        subscribers: '0',
-        synopsis: description,
+        genre: series.genres.map((item) => item.name),
+        rating: ratingAverage,
+        ratingAverage,
+        ratingCount: series.ratingCount,
+        totalViews: compactCount(series.viewCount),
+        viewCount: series.viewCount.toString(),
+        totalLikes: compactCount(series.likeCount),
+        likeCount: series.likeCount,
+        subscribers: compactCount(series.favoriteCount),
+        favoriteCount: series.favoriteCount,
+        synopsis: series.description || '',
+        shortDescription: series.shortDescription,
         poster: series.coverImageUrl || '',
-        banner: series.coverImageUrl || '',
-        status:
-          series.status === 'COMPLETED'
-            ? '완결'
-            : series.status === 'HIATUS'
-              ? '휴재'
-              : '연재중',
-        schedule: '업데이트 예정',
+        coverImageUrl: series.coverImageUrl,
+        banner: series.bannerImageUrl || series.coverImageUrl || '',
+        bannerImageUrl: series.bannerImageUrl,
+        ageRating: series.ageRating,
+        updateDay: series.updateDay,
+        isFeatured: series.isFeatured,
+        isWaitFree: series.isWaitFree,
+        seoTitle: series.seoTitle,
+        seoDescription: series.seoDescription,
+        status: statusLabel(series.status),
+        statusCode: series.status,
+        schedule: updateSchedule(series.updateDay),
       },
       episodes: series.episodes.map((episode) => ({
         id: episode.id,
@@ -290,7 +312,7 @@ export class WebtoonService {
 
     if (!episode) throw new NotFoundException('Episode not found');
 
-    const history = await this.prisma.readHistory.upsert({
+    return this.prisma.readHistory.upsert({
       where: {
         userId_episodeId: {
           userId,
@@ -307,7 +329,5 @@ export class WebtoonService {
         scrollPosition,
       },
     });
-
-    return history;
   }
 }

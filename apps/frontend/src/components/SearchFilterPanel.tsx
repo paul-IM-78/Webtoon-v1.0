@@ -21,9 +21,24 @@ import { apiUrl } from "@/lib/api";
 
 interface SearchResult {
   id: string;
+  slug: string;
   title: string;
   author: string;
   thumbnail: string | null;
+  coverImageUrl: string | null;
+  shortDescription: string | null;
+  bannerImageUrl: string | null;
+  ageRating: string | null;
+  updateDay: string | null;
+  viewCount: string;
+  likeCount: number;
+  favoriteCount: number;
+  ratingAverage: number;
+  ratingCount: number;
+  isFeatured: boolean;
+  isWaitFree: boolean;
+  seoTitle: string | null;
+  seoDescription: string | null;
   genre: string;
   genres: string[];
   status: string;

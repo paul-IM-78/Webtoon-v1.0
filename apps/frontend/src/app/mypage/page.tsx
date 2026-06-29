@@ -32,9 +32,24 @@ interface ApiEnvelope<T> {
 
 interface LibrarySeries {
   id: string;
+  slug: string;
   title: string;
   description: string | null;
+  shortDescription: string | null;
   coverImageUrl: string | null;
+  bannerImageUrl: string | null;
+  ageRating: string | null;
+  updateDay: string | null;
+  viewCount: string;
+  likeCount: number;
+  favoriteCount: number;
+  ratingAverage: number;
+  ratingCount: number;
+  isFeatured: boolean;
+  isWaitFree: boolean;
+  seoTitle: string | null;
+  seoDescription: string | null;
+  views?: string;
   status: string;
   author: string;
   genres: string[];
@@ -201,9 +216,24 @@ export default function MyPage() {
             createdAt: new Date().toISOString(),
             series: {
               id: webtoon.id,
+              slug: webtoon.slug,
               title: webtoon.title,
               description: null,
+              shortDescription: webtoon.shortDescription,
               coverImageUrl: webtoon.thumbnail,
+              bannerImageUrl: webtoon.bannerImageUrl,
+              ageRating: webtoon.ageRating,
+              updateDay: webtoon.updateDay,
+              viewCount: webtoon.viewCount,
+              likeCount: webtoon.likeCount,
+              favoriteCount: webtoon.favoriteCount,
+              ratingAverage: webtoon.ratingAverage,
+              ratingCount: webtoon.ratingCount,
+              isFeatured: webtoon.isFeatured,
+              isWaitFree: webtoon.isWaitFree,
+              seoTitle: webtoon.seoTitle,
+              seoDescription: webtoon.seoDescription,
+              views: webtoon.views,
               status: "FALLBACK",
               author: webtoon.author,
               genres: [webtoon.genre],

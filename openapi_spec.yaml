@@ -1,0 +1,3001 @@
+openapi: 3.0.3
+info:
+  title: K-TOON API
+  version: 1.0.0
+  description: |
+    OpenAPI specification generated from the current NestJS backend controllers,
+    DTOs, guards, Prisma enums, and service response shapes.
+
+    The backend sets a global prefix of `/api/v1`. Paths in this document are
+    relative to the server URLs below.
+servers:
+  - url: http://localhost:3000/api/v1
+    description: Local development backend. PORT may override 3000.
+  - url: https://api.ktoon.example.com/api/v1
+    description: Production placeholder. Replace when the production API domain is finalized.
+security: []
+tags:
+  - name: Health
+    description: Health check and Prometheus metrics endpoints.
+  - name: Webtoon
+    description: Webtoon discovery, detail, episode, and read history APIs.
+  - name: Library
+    description: User library, favorites, purchases, read history, and recommendations.
+  - name: Payment
+    description: Episode purchases, external payment confirmation, Stripe webhook, refunds, and exchange rates.
+  - name: Settlement
+    description: Agency and artist settlement calculation, approval, rejection, execution, and stats.
+  - name: WalletAuth
+    description: Wallet nonce, wallet signature verification, and local development sessions.
+  - name: Blockchain
+    description: Blockchain transaction creation, status, retry, verification, and watchdog APIs.
+  - name: Ops
+    description: SUPER_ADMIN operational alerts, logs, settings, and failure handling APIs.
+  - name: Artist
+    description: ARTIST scoped dashboard and workbench APIs.
+  - name: Agency
+    description: AGENCY_ADMIN scoped agency workbench APIs.
+  - name: Admin
+    description: Administrative API tag reserved for current and future admin-only endpoints.
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: K-TOON session token
+  parameters:
+    LimitParam:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+      description: Maximum number of items to return.
+    OffsetParam:
+      name: offset
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+      description: Number of items to skip.
+  schemas:
+    Role:
+      type: string
+      enum: [USER, ARTIST, AGENCY_ADMIN, SUPER_ADMIN]
+    Language:
+      type: string
+      enum: [KO, EN, PT, JA]
+    PaymentMethod:
+      type: string
+      enum: [CASH, CARD, KTN]
+      description: CASH is used for bank transfer or PIX style external payments.
+    PaymentStatus:
+      type: string
+      enum: [PENDING, COMPLETED, FAILED, REFUNDED]
+    SeriesStatus:
+      type: string
+      enum: [DRAFT, ONGOING, COMPLETED, HIATUS]
+    EpisodeAccessType:
+      type: string
+      enum: [FREE, PAID]
+    SettlementStatus:
+      type: string
+      enum: [PENDING, APPROVED, REJECTED, EXECUTING, SETTLED, FAILED]
+    TransactionStatus:
+      type: string
+      enum: [PENDING, PROCESSING, SUCCESS, FAILED, RETRYING]
+    TransactionType:
+      type: string
+      enum: [NFT_MINT, TOKEN_TRANSFER, GENERIC]
+    OpsAlertSeverity:
+      type: string
+      enum: [LOW, MEDIUM, HIGH, CRITICAL]
+    OpsAlertStatus:
+      type: string
+      enum: [OPEN, ACKNOWLEDGED, IN_PROGRESS, RESOLVED, DISMISSED]
+    SuccessBoolean:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+          example: true
+    ErrorResponse:
+      type: object
+      properties:
+        statusCode:
+          type: integer
+        message:
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: string
+        error:
+          type: string
+        requestId:
+          type: string
+    HealthReport:
+      type: object
+      required: [status, timestamp, uptime, dependencies]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded, down]
+        timestamp:
+          type: string
+          format: date-time
+        uptime:
+          type: number
+        dependencies:
+          type: object
+          properties:
+            database:
+              $ref: "#/components/schemas/DependencyHealth"
+            redis:
+              $ref: "#/components/schemas/DependencyHealth"
+            solana:
+              $ref: "#/components/schemas/DependencyHealth"
+            exchangeRate:
+              $ref: "#/components/schemas/DependencyHealth"
+    DependencyHealth:
+      type: object
+      required: [status, latencyMs]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded, down]
+        latencyMs:
+          type: number
+        details:
+          type: object
+          additionalProperties: true
+          nullable: true
+    Genre:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      additionalProperties: true
+    WebtoonCard:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        author:
+          type: string
+        thumbnail:
+          type: string
+          nullable: true
+        coverImageUrl:
+          type: string
+          nullable: true
+        genre:
+          type: string
+        genres:
+          type: array
+          items:
+            type: string
+        status:
+          $ref: "#/components/schemas/SeriesStatus"
+        views:
+          type: string
+        rating:
+          type: number
+        latestEpisode:
+          type: object
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/EpisodeSummary"
+        updatedAt:
+          type: string
+          format: date-time
+    WebtoonSearchResponse:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebtoonCard"
+        pagination:
+          type: object
+          properties:
+            page:
+              type: integer
+            limit:
+              type: integer
+            totalCount:
+              type: integer
+            totalPages:
+              type: integer
+            hasMore:
+              type: boolean
+    WebtoonHomeResponse:
+      type: object
+      properties:
+        ranking:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebtoonCard"
+        curation:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebtoonCard"
+    WebtoonDetailResponse:
+      type: object
+      properties:
+        webtoon:
+          type: object
+          properties:
+            id:
+              type: string
+            title:
+              type: string
+            author:
+              type: string
+            studio:
+              type: string
+            genre:
+              type: array
+              items:
+                type: string
+            rating:
+              type: number
+            totalViews:
+              type: string
+            totalLikes:
+              type: string
+            subscribers:
+              type: string
+            synopsis:
+              type: string
+            poster:
+              type: string
+            banner:
+              type: string
+            status:
+              type: string
+            schedule:
+              type: string
+        episodes:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              number:
+                type: integer
+              title:
+                type: string
+              thumbnail:
+                type: string
+              date:
+                type: string
+              isFree:
+                type: boolean
+              priceKtn:
+                type: number
+              likes:
+                type: integer
+    EpisodeImagesResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        seriesId:
+          type: string
+        title:
+          type: string
+        images:
+          type: array
+          items:
+            type: string
+        imageSource:
+          type: string
+          enum: [stored-url-list, dev-prefix-fallback]
+        isFallback:
+          type: boolean
+    SaveHistoryRequest:
+      type: object
+      required: [episodeId, scrollPosition]
+      properties:
+        userId:
+          type: string
+          description: Required only for the legacy non-/me route.
+        episodeId:
+          type: string
+        scrollPosition:
+          type: number
+    ReadHistoryEntity:
+      type: object
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        episodeId:
+          type: string
+        scrollPosition:
+          type: number
+        readAt:
+          type: string
+          format: date-time
+      additionalProperties: true
+    LibrarySummary:
+      type: object
+      properties:
+        profile:
+          type: object
+          properties:
+            id:
+              type: string
+            email:
+              type: string
+            nickname:
+              type: string
+              nullable: true
+            avatarUrl:
+              type: string
+              nullable: true
+            walletAddress:
+              type: string
+              nullable: true
+            ktnBalance:
+              type: string
+            preferredLang:
+              $ref: "#/components/schemas/Language"
+            createdAt:
+              type: string
+              format: date-time
+        stats:
+          type: object
+          properties:
+            favorites:
+              type: integer
+            purchases:
+              type: integer
+            readHistory:
+              type: integer
+    FavoriteItem:
+      type: object
+      properties:
+        id:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        series:
+          $ref: "#/components/schemas/LibrarySeries"
+    LibrarySeries:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        coverImageUrl:
+          type: string
+          nullable: true
+        status:
+          $ref: "#/components/schemas/SeriesStatus"
+        author:
+          type: string
+        genres:
+          type: array
+          items:
+            type: string
+        episodeCount:
+          type: integer
+        latestEpisode:
+          type: object
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/EpisodeSummary"
+        updatedAt:
+          type: string
+          format: date-time
+    EpisodeSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        episodeNumber:
+          type: integer
+        title:
+          type: string
+        accessType:
+          $ref: "#/components/schemas/EpisodeAccessType"
+        publishedAt:
+          type: string
+          format: date-time
+          nullable: true
+    PurchasedEpisode:
+      type: object
+      properties:
+        id:
+          type: string
+        method:
+          $ref: "#/components/schemas/PaymentMethod"
+        amount:
+          type: string
+        purchasedAt:
+          type: string
+          format: date-time
+        episode:
+          $ref: "#/components/schemas/EpisodeSummary"
+        series:
+          $ref: "#/components/schemas/LibrarySeries"
+    ReadHistoryItem:
+      type: object
+      properties:
+        id:
+          type: string
+        readAt:
+          type: string
+          format: date-time
+        scrollPosition:
+          type: number
+        episode:
+          $ref: "#/components/schemas/EpisodeSummary"
+        series:
+          $ref: "#/components/schemas/LibrarySeries"
+    RecommendationItem:
+      allOf:
+        - $ref: "#/components/schemas/WebtoonCard"
+        - type: object
+          properties:
+            reason:
+              type: string
+            score:
+              type: number
+    CreateWalletNonceRequest:
+      type: object
+      required: [walletAddress]
+      properties:
+        walletAddress:
+          type: string
+          pattern: "^[1-9A-HJ-NP-Za-km-z]+$"
+    WalletNonceResponse:
+      type: object
+      properties:
+        walletAddress:
+          type: string
+        nonce:
+          type: string
+        message:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    VerifyWalletRequest:
+      type: object
+      required: [walletAddress, nonce, signature]
+      properties:
+        walletAddress:
+          type: string
+          pattern: "^[1-9A-HJ-NP-Za-km-z]+$"
+        nonce:
+          type: string
+        signature:
+          type: string
+          pattern: "^[1-9A-HJ-NP-Za-km-z]+$"
+    DevSessionRequest:
+      type: object
+      required: [role]
+      properties:
+        role:
+          $ref: "#/components/schemas/Role"
+    AuthEnvelope:
+      type: object
+      properties:
+        user:
+          $ref: "#/components/schemas/AuthUser"
+        auth:
+          type: object
+          properties:
+            token:
+              type: string
+            expiresAt:
+              type: string
+              format: date-time
+          additionalProperties: true
+        authenticatedAt:
+          type: string
+          format: date-time
+    AuthUser:
+      type: object
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        nickname:
+          type: string
+          nullable: true
+        role:
+          $ref: "#/components/schemas/Role"
+        walletAddress:
+          type: string
+          nullable: true
+        ktnBalance:
+          type: string
+    CreatePaymentRequest:
+      type: object
+      required: [episodeId, method]
+      properties:
+        userId:
+          type: string
+          description: Required for POST /payments/purchase legacy route. Ignored for /payments/purchase/me.
+        episodeId:
+          type: string
+        method:
+          $ref: "#/components/schemas/PaymentMethod"
+        externalTxId:
+          type: string
+        amountOverride:
+          type: number
+    Payment:
+      type: object
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        episodeId:
+          type: string
+        method:
+          $ref: "#/components/schemas/PaymentMethod"
+        status:
+          $ref: "#/components/schemas/PaymentStatus"
+        amount:
+          type: string
+        externalTxId:
+          type: string
+          nullable: true
+        pixKey:
+          type: string
+          nullable: true
+        pixEndToEndId:
+          type: string
+          nullable: true
+        refundExternalTxId:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      additionalProperties: true
+    PurchaseResponseData:
+      type: object
+      properties:
+        payment:
+          $ref: "#/components/schemas/Payment"
+        ktnTransactionId:
+          type: string
+          nullable: true
+        checkoutUrl:
+          type: string
+          nullable: true
+        clientSecret:
+          type: string
+          nullable: true
+        pix:
+          type: object
+          nullable: true
+          allOf:
+            - type: object
+              properties:
+                key:
+                  type: string
+                receiverName:
+                  type: string
+                  nullable: true
+                reference:
+                  type: string
+    ConfirmExternalPaymentRequest:
+      type: object
+      required: [externalTxId, status]
+      properties:
+        externalTxId:
+          type: string
+        status:
+          type: string
+          enum: [COMPLETED, FAILED]
+        pixEndToEndId:
+          type: string
+    RefundPaymentRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+        externalRefundId:
+          type: string
+    RefundResponseData:
+      type: object
+      properties:
+        payment:
+          $ref: "#/components/schemas/Payment"
+        ktnTransactionId:
+          type: string
+          nullable: true
+        externalRefundId:
+          type: string
+          nullable: true
+    PaymentStats:
+      type: object
+      additionalProperties:
+        type: number
+      example:
+        total: 10
+        COMPLETED: 7
+        FAILED: 1
+        REFUNDED: 2
+    StripeWebhookFailure:
+      allOf:
+        - $ref: "#/components/schemas/Payment"
+        - type: object
+          properties:
+            user:
+              type: object
+              nullable: true
+              properties:
+                id:
+                  type: string
+                email:
+                  type: string
+                nickname:
+                  type: string
+                  nullable: true
+            episode:
+              type: object
+              nullable: true
+              additionalProperties: true
+            opsAlert:
+              type: object
+              nullable: true
+              allOf:
+                - $ref: "#/components/schemas/OpsAlert"
+    OpsAlertUpdateRequest:
+      type: object
+      properties:
+        status:
+          $ref: "#/components/schemas/OpsAlertStatus"
+        severity:
+          $ref: "#/components/schemas/OpsAlertSeverity"
+        assignee:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+    SettlementCalculateRequest:
+      type: object
+      required: [agencyId, periodStart, periodEnd]
+      properties:
+        agencyId:
+          type: string
+        periodStart:
+          type: string
+          format: date-time
+        periodEnd:
+          type: string
+          format: date-time
+    SettlementCreateRequest:
+      allOf:
+        - $ref: "#/components/schemas/SettlementCalculateRequest"
+        - type: object
+          properties:
+            requestedBy:
+              type: string
+    SettlementPreview:
+      type: object
+      properties:
+        agencyId:
+          type: string
+        agencyName:
+          type: string
+        periodStart:
+          type: string
+          format: date-time
+        periodEnd:
+          type: string
+          format: date-time
+        totalRevenue:
+          type: string
+        platformFee:
+          type: string
+        agencyPayout:
+          type: string
+        artistPayout:
+          type: string
+        paymentCount:
+          type: integer
+    Settlement:
+      type: object
+      properties:
+        id:
+          type: string
+        agencyId:
+          type: string
+        periodStart:
+          type: string
+          format: date-time
+        periodEnd:
+          type: string
+          format: date-time
+        status:
+          $ref: "#/components/schemas/SettlementStatus"
+        totalRevenue:
+          type: string
+        platformFee:
+          type: string
+        agencyPayout:
+          type: string
+        artistPayout:
+          type: string
+        approvedBy:
+          type: string
+          nullable: true
+        approvedAt:
+          type: string
+          format: date-time
+          nullable: true
+        rejectedBy:
+          type: string
+          nullable: true
+        rejectedAt:
+          type: string
+          format: date-time
+          nullable: true
+        rejectionReason:
+          type: string
+          nullable: true
+        settledAt:
+          type: string
+          format: date-time
+          nullable: true
+        failureReason:
+          type: string
+          nullable: true
+        solanaTxSig:
+          type: string
+          nullable: true
+      additionalProperties: true
+    ApproveSettlementRequest:
+      type: object
+      required: [actorId]
+      properties:
+        actorId:
+          type: string
+          description: Controller overwrites this with the current authenticated user id.
+    RejectSettlementRequest:
+      type: object
+      required: [actorId, reason]
+      properties:
+        actorId:
+          type: string
+          description: Controller overwrites this with the current authenticated user id.
+        reason:
+          type: string
+          minLength: 3
+    SettlementStats:
+      type: object
+      properties:
+        totalSettlements:
+          type: integer
+        completedSettlements:
+          type: integer
+        pendingSettlements:
+          type: integer
+        approvedSettlements:
+          type: integer
+        rejectedSettlements:
+          type: integer
+        failedSettlements:
+          type: integer
+        totalRevenue:
+          type: string
+        totalPlatformFee:
+          type: string
+    CreateTransactionRequest:
+      type: object
+      required: [signature, message, walletAddress, type]
+      properties:
+        signature:
+          type: string
+          pattern: "^[1-9A-HJ-NP-Za-km-z]+$"
+          description: Base58 Ed25519 signature consumed by SignatureVerificationGuard.
+        message:
+          type: string
+          maxLength: 1024
+        walletAddress:
+          type: string
+          pattern: "^[1-9A-HJ-NP-Za-km-z]{32,44}$"
+        type:
+          $ref: "#/components/schemas/TransactionType"
+        payload:
+          type: object
+          additionalProperties: true
+        maxRetries:
+          type: integer
+          minimum: 0
+          maximum: 20
+        idempotencyKey:
+          type: string
+          maxLength: 128
+    TransactionResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: "#/components/schemas/TransactionType"
+        status:
+          $ref: "#/components/schemas/TransactionStatus"
+        walletAddress:
+          type: string
+        payload:
+          type: object
+          nullable: true
+          additionalProperties: true
+        txHash:
+          type: string
+          nullable: true
+        onchainVerified:
+          type: boolean
+        blockSlot:
+          type: string
+          nullable: true
+        confirmedAt:
+          type: string
+          format: date-time
+          nullable: true
+        retryCount:
+          type: integer
+        maxRetries:
+          type: integer
+        lastError:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    TransactionCreateEnvelope:
+      allOf:
+        - $ref: "#/components/schemas/SuccessBoolean"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/TransactionResponse"
+            queued:
+              type: boolean
+    VerificationResult:
+      type: object
+      properties:
+        verified:
+          type: boolean
+        status:
+          type: string
+        txHash:
+          type: string
+          nullable: true
+        blockSlot:
+          type: string
+          nullable: true
+        confirmedAt:
+          type: string
+          format: date-time
+          nullable: true
+      additionalProperties: true
+    OpsAlert:
+      type: object
+      properties:
+        id:
+          type: string
+        source:
+          type: string
+        refId:
+          type: string
+          nullable: true
+        title:
+          type: string
+        severity:
+          $ref: "#/components/schemas/OpsAlertSeverity"
+        status:
+          $ref: "#/components/schemas/OpsAlertStatus"
+        assignee:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        details:
+          type: object
+          additionalProperties: true
+          nullable: true
+        acknowledgedBy:
+          type: string
+          nullable: true
+        acknowledgedAt:
+          type: string
+          format: date-time
+          nullable: true
+        resolvedBy:
+          type: string
+          nullable: true
+        resolvedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      additionalProperties: true
+    OpsAuditLog:
+      type: object
+      properties:
+        id:
+          type: string
+        actorId:
+          type: string
+          nullable: true
+        actorRole:
+          $ref: "#/components/schemas/Role"
+        action:
+          type: string
+        targetType:
+          type: string
+        targetId:
+          type: string
+        before:
+          type: object
+          additionalProperties: true
+          nullable: true
+        after:
+          type: object
+          additionalProperties: true
+          nullable: true
+        metadata:
+          type: object
+          additionalProperties: true
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      additionalProperties: true
+    OpsSettingsBundle:
+      type: object
+      properties:
+        watchdog:
+          type: object
+          properties:
+            staleThresholdMinutes:
+              type: integer
+            retryingExtraMinutes:
+              type: integer
+            scanLimit:
+              type: integer
+        retryPolicy:
+          type: object
+          properties:
+            maxRetries:
+              type: integer
+            bullmqAttempts:
+              type: integer
+            backoffInitialDelayMs:
+              type: integer
+        alertRules:
+          type: object
+          properties:
+            autoCreateAlerts:
+              type: boolean
+            solanaFailureSeverity:
+              $ref: "#/components/schemas/OpsAlertSeverity"
+            solanaRetryingSeverity:
+              $ref: "#/components/schemas/OpsAlertSeverity"
+            webhookFailureSeverity:
+              $ref: "#/components/schemas/OpsAlertSeverity"
+        webhookPolicy:
+          type: object
+          properties:
+            retryFailedWebhooks:
+              type: boolean
+            maxRetryAttempts:
+              type: integer
+            retryDelayMinutes:
+              type: integer
+            ignoredEventTypes:
+              type: array
+              items:
+                type: string
+    ExchangeRate:
+      type: object
+      properties:
+        id:
+          type: string
+        rateUsd:
+          type: string
+        rateBrl:
+          type: string
+          nullable: true
+        rateJpy:
+          type: string
+          nullable: true
+        rateKrw:
+          type: string
+          nullable: true
+        source:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      additionalProperties: true
+    RecordExchangeRateRequest:
+      type: object
+      required: [rateUsd, source]
+      properties:
+        rateUsd:
+          type: number
+        rateBrl:
+          type: number
+        rateJpy:
+          type: number
+        rateKrw:
+          type: number
+        source:
+          type: string
+    ArtistWorkbench:
+      type: object
+      properties:
+        artist:
+          type: object
+          additionalProperties: true
+        series:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        tasks:
+          type: object
+          properties:
+            draftSeries:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+            missingMetadata:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+            unpublishedEpisodes:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+        episodePerformance:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              seriesId:
+                type: string
+              seriesTitle:
+                type: string
+              episodeNumber:
+                type: integer
+              title:
+                type: string
+              accessType:
+                $ref: "#/components/schemas/EpisodeAccessType"
+              publishedAt:
+                type: string
+                format: date-time
+                nullable: true
+              imageCount:
+                type: integer
+              purchases:
+                type: integer
+              reads:
+                type: integer
+              revenueUsd:
+                type: string
+        settlements:
+          type: object
+          additionalProperties: true
+    AgencyWorkbench:
+      type: object
+      properties:
+        agencies:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        groups:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        settlements:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        filters:
+          type: object
+          additionalProperties: true
+      additionalProperties: true
+    DataEnvelope:
+      allOf:
+        - $ref: "#/components/schemas/SuccessBoolean"
+        - type: object
+          properties:
+            data:
+              type: object
+              additionalProperties: true
+              nullable: true
+    ArrayEnvelope:
+      allOf:
+        - $ref: "#/components/schemas/SuccessBoolean"
+        - type: object
+          properties:
+            data:
+              type: array
+              items: {}
+  responses:
+    BadRequest:
+      description: Bad request or DTO validation failure.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Unauthorized:
+      description: Missing or invalid authentication/signature.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Forbidden:
+      description: Authenticated user does not have the required role.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFound:
+      description: Resource was not found.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+paths:
+  /health:
+    get:
+      tags: [Health]
+      operationId: getHealth
+      summary: Get service health report
+      responses:
+        "200":
+          description: Health report.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthReport"
+  /metrics:
+    get:
+      tags: [Health]
+      operationId: getMetrics
+      summary: Get Prometheus metrics
+      responses:
+        "200":
+          description: Prometheus text exposition format.
+          content:
+            text/plain:
+              schema:
+                type: string
+  /wallet-auth/nonce:
+    post:
+      tags: [WalletAuth]
+      operationId: createWalletNonce
+      summary: Issue wallet authentication nonce
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateWalletNonceRequest"
+      responses:
+        "201":
+          description: Nonce and message to sign.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/WalletNonceResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /wallet-auth/verify:
+    post:
+      tags: [WalletAuth]
+      operationId: verifyWallet
+      summary: Verify wallet signature and issue auth token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyWalletRequest"
+      responses:
+        "200":
+          description: Authenticated user and token.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/AuthEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /wallet-auth/dev-session:
+    post:
+      tags: [WalletAuth]
+      operationId: createDevSession
+      summary: Create a seeded development session
+      description: Disabled when NODE_ENV is production.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DevSessionRequest"
+      responses:
+        "200":
+          description: Development user and token.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/AuthEnvelope"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /webtoons/search:
+    get:
+      tags: [Webtoon]
+      operationId: searchWebtoons
+      summary: Search and filter webtoon series
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: genre
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/SeriesStatus"
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum: [latest, popular, rating]
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - $ref: "#/components/parameters/LimitParam"
+      responses:
+        "200":
+          description: Search results and pagination.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebtoonSearchResponse"
+  /webtoons/genres:
+    get:
+      tags: [Webtoon]
+      operationId: getGenres
+      summary: List all genres
+      responses:
+        "200":
+          description: Genre list.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Genre"
+  /webtoons:
+    get:
+      tags: [Webtoon]
+      operationId: getWebtoons
+      summary: Get home ranking and curation lists
+      responses:
+        "200":
+          description: Ranking and curation webtoon lists.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebtoonHomeResponse"
+  /webtoons/{seriesId}:
+    get:
+      tags: [Webtoon]
+      operationId: getWebtoonDetail
+      summary: Get webtoon detail with episodes
+      parameters:
+        - name: seriesId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Webtoon detail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebtoonDetailResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /webtoons/{seriesId}/episodes/{episodeId}:
+    get:
+      tags: [Webtoon]
+      operationId: getEpisodeImages
+      summary: Get episode image URLs
+      parameters:
+        - name: seriesId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Episode id or episode number.
+      responses:
+        "200":
+          description: Episode images.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EpisodeImagesResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /webtoons/history:
+    post:
+      tags: [Webtoon]
+      operationId: saveReadHistory
+      summary: Save read history for explicit user id
+      description: Legacy route. The authenticated /webtoons/history/me route is preferred.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/SaveHistoryRequest"
+                - required: [userId]
+      responses:
+        "201":
+          description: Saved read history.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadHistoryEntity"
+  /webtoons/history/me:
+    post:
+      tags: [Webtoon]
+      operationId: saveMyReadHistory
+      summary: Save read history for current user
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveHistoryRequest"
+      responses:
+        "201":
+          description: Saved read history.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadHistoryEntity"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /library/summary/me:
+    get:
+      tags: [Library]
+      operationId: getMyLibrarySummary
+      summary: Get current user library summary
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Library summary.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/LibrarySummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /library/summary/{userId}:
+    get:
+      tags: [Library]
+      operationId: getLibrarySummary
+      summary: Get library summary by user id
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Library summary.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/LibrarySummary"
+  /library/favorites/me:
+    get:
+      tags: [Library]
+      operationId: getMyFavorites
+      summary: Get current user favorites
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Favorite list.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/FavoriteItem"
+  /library/favorites/{userId}:
+    get:
+      tags: [Library]
+      operationId: getFavorites
+      summary: Get favorites by user id
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Favorite list.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/FavoriteItem"
+  /library/favorites/me/{seriesId}:
+    post:
+      tags: [Library]
+      operationId: addMyFavorite
+      summary: Add favorite for current user
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: seriesId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: Favorite created or returned.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/FavoriteItem"
+    delete:
+      tags: [Library]
+      operationId: removeMyFavorite
+      summary: Remove favorite for current user
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: seriesId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Removal result.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          removed:
+                            type: boolean
+  /library/favorites/{userId}/{seriesId}:
+    post:
+      tags: [Library]
+      operationId: addFavorite
+      summary: Add favorite for explicit user id
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: seriesId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: Favorite created or returned.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/FavoriteItem"
+    delete:
+      tags: [Library]
+      operationId: removeFavorite
+      summary: Remove favorite for explicit user id
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: seriesId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Removal result.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          removed:
+                            type: boolean
+  /library/purchases/me:
+    get:
+      tags: [Library]
+      operationId: getMyPurchasedEpisodes
+      summary: Get current user purchased episodes
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Purchased episode list.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/PurchasedEpisode"
+  /library/recommendations/me:
+    get:
+      tags: [Library]
+      operationId: getMyRecommendations
+      summary: Get current user recommendations
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/LimitParam"
+      responses:
+        "200":
+          description: Recommendation list.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/RecommendationItem"
+  /library/purchases/{userId}:
+    get:
+      tags: [Library]
+      operationId: getPurchasedEpisodes
+      summary: Get purchased episodes by user id
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Purchased episode list.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/PurchasedEpisode"
+  /library/history/me:
+    get:
+      tags: [Library]
+      operationId: getMyReadHistory
+      summary: Get current user read history
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Read history list.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/ReadHistoryItem"
+  /library/history/{userId}:
+    get:
+      tags: [Library]
+      operationId: getReadHistory
+      summary: Get read history by user id
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Read history list.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/ReadHistoryItem"
+  /payments/purchase:
+    post:
+      tags: [Payment]
+      operationId: purchaseEpisode
+      summary: Purchase an episode for explicit user id
+      description: Supports KTN, CARD, and CASH/PIX style request methods. The legacy route requires userId in the body.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/CreatePaymentRequest"
+                - required: [userId]
+      responses:
+        "201":
+          description: Payment creation result.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/PurchaseResponseData"
+  /payments/purchase/me:
+    post:
+      tags: [Payment]
+      operationId: purchaseMyEpisode
+      summary: Purchase an episode as current user
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePaymentRequest"
+      responses:
+        "201":
+          description: Payment creation result.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/PurchaseResponseData"
+  /payments/confirm-external:
+    post:
+      tags: [Payment]
+      operationId: confirmExternalPayment
+      summary: Confirm a non-KTN external payment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmExternalPaymentRequest"
+      responses:
+        "201":
+          description: Updated payment.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Payment"
+  /payments/webhooks/stripe:
+    post:
+      tags: [Payment]
+      operationId: handleStripeWebhook
+      summary: Handle Stripe webhook
+      description: Uses the raw request body and `stripe-signature` header in the controller/service.
+      parameters:
+        - name: stripe-signature
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Webhook handling result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  received:
+                    type: boolean
+                  data:
+                    type: object
+                    additionalProperties: true
+                    nullable: true
+  /payments/{id}/refund:
+    post:
+      tags: [Payment]
+      operationId: refundPayment
+      summary: Refund a payment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefundPaymentRequest"
+      responses:
+        "201":
+          description: Refund result.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/RefundResponseData"
+  /payments/stats:
+    get:
+      tags: [Payment, Ops]
+      operationId: getPaymentStats
+      summary: Get payment status stats
+      description: Requires role SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Status counts.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/PaymentStats"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /payments/webhooks/stripe/failures:
+    get:
+      tags: [Payment, Ops]
+      operationId: getStripeWebhookFailures
+      summary: List failed Stripe webhook payments
+      description: Requires role SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/OffsetParam"
+      responses:
+        "200":
+          description: Failed webhook payments with ops alert.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/StripeWebhookFailure"
+  /payments/webhooks/stripe/failures/{id}/ops:
+    patch:
+      tags: [Payment, Ops]
+      operationId: updateStripeWebhookFailureOps
+      summary: Update ops state for a Stripe webhook failure
+      description: Requires role SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Payment id.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpsAlertUpdateRequest"
+      responses:
+        "200":
+          description: Updated ops alert.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/OpsAlert"
+  /payments/history/me:
+    get:
+      tags: [Payment]
+      operationId: getMyPaymentHistory
+      summary: Get current user payment history
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/OffsetParam"
+      responses:
+        "200":
+          description: Payment list.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Payment"
+  /payments/history/{userId}:
+    get:
+      tags: [Payment]
+      operationId: getPaymentHistory
+      summary: Get payment history by user id
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/OffsetParam"
+      responses:
+        "200":
+          description: Payment list.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Payment"
+  /payments/{id}:
+    get:
+      tags: [Payment]
+      operationId: getPaymentById
+      summary: Get payment detail
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Payment detail.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Payment"
+  /exchange-rate/latest:
+    get:
+      tags: [Payment]
+      operationId: getLatestExchangeRate
+      summary: Get latest KTN exchange rate
+      responses:
+        "200":
+          description: Latest exchange rate.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/ExchangeRate"
+  /exchange-rate/history:
+    get:
+      tags: [Payment]
+      operationId: getExchangeRateHistory
+      summary: Get exchange rate history
+      parameters:
+        - $ref: "#/components/parameters/LimitParam"
+      responses:
+        "200":
+          description: Exchange rate history.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/ExchangeRate"
+  /exchange-rate/sync/status:
+    get:
+      tags: [Payment]
+      operationId: getExchangeRateSyncStatus
+      summary: Get exchange rate sync status
+      responses:
+        "200":
+          description: Sync status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataEnvelope"
+  /exchange-rate/sync:
+    post:
+      tags: [Payment]
+      operationId: syncLatestExchangeRate
+      summary: Sync latest exchange rate
+      responses:
+        "200":
+          description: Sync result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataEnvelope"
+  /exchange-rate:
+    post:
+      tags: [Payment]
+      operationId: recordExchangeRate
+      summary: Record an exchange rate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordExchangeRateRequest"
+      responses:
+        "201":
+          description: Created exchange rate record.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/ExchangeRate"
+  /settlements/calculate:
+    post:
+      tags: [Settlement]
+      operationId: calculateSettlement
+      summary: Calculate settlement preview
+      description: Requires role AGENCY_ADMIN or SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SettlementCalculateRequest"
+      responses:
+        "200":
+          description: Settlement preview.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/SettlementPreview"
+  /settlements/create:
+    post:
+      tags: [Settlement]
+      operationId: createSettlement
+      summary: Create settlement
+      description: Requires role AGENCY_ADMIN or SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SettlementCreateRequest"
+      responses:
+        "201":
+          description: Created settlement.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Settlement"
+  /settlements/{id}/approve:
+    post:
+      tags: [Settlement]
+      operationId: approveSettlement
+      summary: Approve settlement
+      description: Requires role AGENCY_ADMIN or SUPER_ADMIN. Controller uses the current authenticated user as actor.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApproveSettlementRequest"
+      responses:
+        "200":
+          description: Approved settlement.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Settlement"
+  /settlements/{id}/reject:
+    post:
+      tags: [Settlement]
+      operationId: rejectSettlement
+      summary: Reject settlement
+      description: Requires role AGENCY_ADMIN or SUPER_ADMIN. Controller uses the current authenticated user as actor.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RejectSettlementRequest"
+      responses:
+        "200":
+          description: Rejected settlement.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Settlement"
+  /settlements/{id}/execute:
+    post:
+      tags: [Settlement]
+      operationId: executeSettlement
+      summary: Execute approved settlement
+      description: Requires role AGENCY_ADMIN or SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Executed settlement.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Settlement"
+  /settlements/stats:
+    get:
+      tags: [Settlement]
+      operationId: getSettlementStats
+      summary: Get settlement stats
+      description: Requires role AGENCY_ADMIN or SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Settlement stats.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/SettlementStats"
+  /settlements:
+    get:
+      tags: [Settlement]
+      operationId: getSettlements
+      summary: List settlements
+      description: Requires role AGENCY_ADMIN or SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: agencyId
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/SettlementStatus"
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/OffsetParam"
+      responses:
+        "200":
+          description: Settlement list.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Settlement"
+  /transactions:
+    post:
+      tags: [Blockchain]
+      operationId: createTransaction
+      summary: Create signed blockchain transaction and enqueue job
+      description: Requires Ed25519 signature fields in the request body. This endpoint is protected by SignatureVerificationGuard, not BearerAuth.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTransactionRequest"
+      responses:
+        "201":
+          description: Created transaction and queue status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionCreateEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /transactions/stats:
+    get:
+      tags: [Blockchain, Ops]
+      operationId: getTransactionStats
+      summary: Get transaction status stats
+      description: Requires role SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Status counts.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties:
+                          type: number
+  /transactions/queue/stats:
+    get:
+      tags: [Blockchain, Ops]
+      operationId: getTransactionQueueStats
+      summary: Get BullMQ transaction queue stats
+      description: Requires role SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Queue counts.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties:
+                          type: number
+  /transactions/ops/failures:
+    get:
+      tags: [Blockchain, Ops]
+      operationId: getFailedTransactions
+      summary: List failed or retrying transactions
+      description: Requires role SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/OffsetParam"
+      responses:
+        "200":
+          description: Failed or retrying transactions.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/TransactionResponse"
+  /transactions/{id}/retry:
+    post:
+      tags: [Blockchain, Ops]
+      operationId: retryTransaction
+      summary: Retry a failed transaction
+      description: Requires role SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Retried transaction and queue status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionCreateEnvelope"
+  /transactions/ops/{id}/detail:
+    get:
+      tags: [Blockchain, Ops]
+      operationId: getTransactionOpsDetail
+      summary: Get operational transaction detail
+      description: Requires role SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Transaction, related alerts, audit logs, and diagnostics.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          transaction:
+                            $ref: "#/components/schemas/TransactionResponse"
+                          alerts:
+                            type: array
+                            items:
+                              $ref: "#/components/schemas/OpsAlert"
+                          auditLogs:
+                            type: array
+                            items:
+                              $ref: "#/components/schemas/OpsAuditLog"
+                          diagnostics:
+                            type: object
+                            properties:
+                              canRetry:
+                                type: boolean
+                              hasTxHash:
+                                type: boolean
+                              retriesRemaining:
+                                type: integer
+                              payloadKeys:
+                                type: array
+                                items:
+                                  type: string
+  /transactions/{id}:
+    get:
+      tags: [Blockchain]
+      operationId: getTransaction
+      summary: Get transaction by id
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Transaction detail.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/TransactionResponse"
+  /transactions/wallet/{address}:
+    get:
+      tags: [Blockchain]
+      operationId: getTransactionsByWallet
+      summary: Get transactions by wallet address
+      parameters:
+        - name: address
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/OffsetParam"
+      responses:
+        "200":
+          description: Transaction list.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/TransactionResponse"
+  /blockchain/verify/{id}:
+    get:
+      tags: [Blockchain, Ops]
+      operationId: verifyBlockchainTransaction
+      summary: Manually verify one transaction on-chain
+      description: Requires role SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Verification result.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/VerificationResult"
+  /blockchain/verify/batch:
+    post:
+      tags: [Blockchain, Ops]
+      operationId: triggerBatchBlockchainVerification
+      summary: Trigger batch blockchain verification
+      description: Requires role SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Batch verification counts.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          scanned:
+                            type: integer
+                          verified:
+                            type: integer
+                          failed:
+                            type: integer
+                          pending:
+                            type: integer
+  /blockchain/verification/stats:
+    get:
+      tags: [Blockchain, Ops]
+      operationId: getBlockchainVerificationStats
+      summary: Get blockchain verification stats
+      description: Requires role SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Verification stats.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          totalSuccess:
+                            type: integer
+                          verified:
+                            type: integer
+                          unverified:
+                            type: integer
+                          verificationRate:
+                            type: string
+  /scheduler/watchdog/trigger:
+    post:
+      tags: [Blockchain, Ops]
+      operationId: triggerWatchdog
+      summary: Trigger transaction watchdog
+      description: Requires role SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Watchdog scan result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataEnvelope"
+  /scheduler/watchdog/scan:
+    post:
+      tags: [Blockchain, Ops]
+      operationId: scanWatchdogWithThreshold
+      summary: Scan stale processing transactions with custom threshold
+      description: Requires role SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: threshold
+          in: query
+          schema:
+            type: integer
+            default: 10
+          description: Threshold in minutes.
+      responses:
+        "200":
+          description: Custom threshold scan result.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          thresholdMinutes:
+                            type: integer
+                          scanned:
+                            type: integer
+                          recovered:
+                            type: integer
+                          transactions:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                id:
+                                  type: string
+                                previousStatus:
+                                  type: string
+  /scheduler/watchdog/status:
+    get:
+      tags: [Blockchain, Ops]
+      operationId: getWatchdogStatus
+      summary: Get watchdog status
+      description: Requires role SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Watchdog status and recent runs.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          enabled:
+                            type: boolean
+                          cronJobs:
+                            type: array
+                            items:
+                              type: string
+                          timestamp:
+                            type: string
+                            format: date-time
+                          recentRuns:
+                            type: array
+                            items:
+                              type: object
+                              additionalProperties: true
+  /scheduler/watchdog/runs:
+    get:
+      tags: [Blockchain, Ops]
+      operationId: getWatchdogRuns
+      summary: Get watchdog recent runs
+      description: Requires role SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Recent watchdog runs.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArrayEnvelope"
+  /ops/alerts:
+    get:
+      tags: [Ops]
+      operationId: listOpsAlerts
+      summary: List operational alerts
+      description: Requires role SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Ops alert list.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/OpsAlert"
+  /ops/alerts/{id}:
+    patch:
+      tags: [Ops]
+      operationId: updateOpsAlert
+      summary: Update operational alert
+      description: Requires role SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpsAlertUpdateRequest"
+      responses:
+        "200":
+          description: Updated alert.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/OpsAlert"
+  /ops/alerts/{id}/ack:
+    post:
+      tags: [Ops]
+      operationId: acknowledgeOpsAlert
+      summary: Acknowledge operational alert
+      description: Requires role SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: Acknowledged alert.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/OpsAlert"
+  /ops/audit-logs:
+    get:
+      tags: [Ops]
+      operationId: listOpsAuditLogs
+      summary: List operational audit logs
+      description: Requires role SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: targetType
+          in: query
+          schema:
+            type: string
+        - name: targetId
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Audit log list.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/OpsAuditLog"
+  /ops/settings:
+    get:
+      tags: [Ops]
+      operationId: getOpsSettings
+      summary: Get operational settings
+      description: Requires role SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Ops settings bundle.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/OpsSettingsBundle"
+    patch:
+      tags: [Ops]
+      operationId: updateOpsSettings
+      summary: Update operational settings
+      description: Requires role SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpsSettingsBundle"
+      responses:
+        "200":
+          description: Updated ops settings bundle.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/OpsSettingsBundle"
+  /artist/me/series:
+    get:
+      tags: [Artist]
+      operationId: getMyArtistSeries
+      summary: Get current artist series performance
+      description: Requires role ARTIST.
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Artist series list and aggregate metrics.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataEnvelope"
+  /artist/me/analytics:
+    get:
+      tags: [Artist]
+      operationId: getMyArtistAnalytics
+      summary: Get current artist analytics
+      description: Requires role ARTIST.
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Artist analytics.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataEnvelope"
+  /artist/me/workbench:
+    get:
+      tags: [Artist]
+      operationId: getMyArtistWorkbench
+      summary: Get current artist workbench
+      description: Requires role ARTIST.
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Artist workbench.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/ArtistWorkbench"
+  /artist/me/settlements:
+    get:
+      tags: [Artist]
+      operationId: getMyArtistSettlements
+      summary: Get current artist settlement payouts
+      description: Requires role ARTIST.
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Artist settlement payout summary and list.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataEnvelope"
+  /agency/me/workbench:
+    get:
+      tags: [Agency]
+      operationId: getMyAgencyWorkbench
+      summary: Get current agency admin workbench
+      description: Requires role AGENCY_ADMIN.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: agencyId
+          in: query
+          schema:
+            type: string
+        - name: groupId
+          in: query
+          schema:
+            type: string
+        - name: settlementStatus
+          in: query
+          schema:
+            $ref: "#/components/schemas/SettlementStatus"
+      responses:
+        "200":
+          description: Agency workbench.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/AgencyWorkbench"

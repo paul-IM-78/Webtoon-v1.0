@@ -3,16 +3,107 @@
 
 export interface Webtoon {
   id: string;
+  slug: string;
   title: string;
   author: string;
   genre: string;
+  genres: string[];
   thumbnail: string;
+  coverImageUrl: string | null;
+  shortDescription: string | null;
+  bannerImageUrl: string | null;
+  ageRating: string | null;
+  updateDay: "MON" | "TUE" | "WED" | "THU" | "FRI" | "SAT" | "SUN" | "IRREGULAR" | null;
+  viewCount: string;
+  likeCount: number;
+  favoriteCount: number;
+  ratingAverage: number;
+  ratingCount: number;
+  isFeatured: boolean;
+  isWaitFree: boolean;
+  seoTitle: string | null;
+  seoDescription: string | null;
   rating: number;
   views: string;
   isNew?: boolean;
   isFree?: boolean;
   ktnReward?: number;
   ktnDiscount?: number;
+}
+
+type WebtoonSeed = Omit<
+  Webtoon,
+  | "slug"
+  | "genres"
+  | "coverImageUrl"
+  | "shortDescription"
+  | "bannerImageUrl"
+  | "ageRating"
+  | "updateDay"
+  | "viewCount"
+  | "likeCount"
+  | "favoriteCount"
+  | "ratingAverage"
+  | "ratingCount"
+  | "isFeatured"
+  | "isWaitFree"
+  | "seoTitle"
+  | "seoDescription"
+> &
+  Partial<Webtoon>;
+
+function fallbackSlug(title: string, id: string) {
+  const base = title
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+  return base || `fallback-${id}`;
+}
+
+function fallbackViewCount(views: string) {
+  const value = Number.parseFloat(views);
+  if (!Number.isFinite(value)) return "0";
+  if (views.endsWith("B")) return String(Math.round(value * 1_000_000_000));
+  if (views.endsWith("M")) return String(Math.round(value * 1_000_000));
+  if (views.endsWith("K")) return String(Math.round(value * 1_000));
+  return String(Math.round(value));
+}
+
+function withPlatformMeta(item: WebtoonSeed, index: number): Webtoon {
+  const updateDays: Webtoon["updateDay"][] = [
+    "MON",
+    "TUE",
+    "WED",
+    "THU",
+    "FRI",
+    "SAT",
+    "SUN",
+    "IRREGULAR",
+  ];
+
+  return {
+    ...item,
+    slug: item.slug ?? fallbackSlug(item.title, item.id),
+    genres: item.genres ?? [item.genre],
+    coverImageUrl: item.coverImageUrl ?? item.thumbnail,
+    shortDescription:
+      item.shortDescription ?? `${item.title} by ${item.author}`,
+    bannerImageUrl: item.bannerImageUrl ?? item.thumbnail,
+    ageRating: item.ageRating ?? "12+",
+    updateDay: item.updateDay ?? updateDays[index % updateDays.length],
+    viewCount: item.viewCount ?? fallbackViewCount(item.views),
+    likeCount: item.likeCount ?? 10_000 + index * 1_250,
+    favoriteCount: item.favoriteCount ?? 2_000 + index * 350,
+    ratingAverage: item.ratingAverage ?? item.rating,
+    ratingCount: item.ratingCount ?? 1_000 + index * 120,
+    isFeatured: item.isFeatured ?? index < 3,
+    isWaitFree: item.isWaitFree ?? index % 3 === 0,
+    seoTitle: item.seoTitle ?? item.title,
+    seoDescription: item.seoDescription ?? item.shortDescription ?? null,
+  };
 }
 
 export const DEV_FALLBACK_FEATURED_WEBTOONS: Webtoon[] = [
@@ -43,7 +134,7 @@ export const DEV_FALLBACK_FEATURED_WEBTOONS: Webtoon[] = [
     rating: 9.3,
     views: "3.1B",
   },
-];
+].map(withPlatformMeta);
 
 export const DEV_FALLBACK_RANKING_WEBTOONS: Webtoon[] = [
   {
@@ -137,7 +228,7 @@ export const DEV_FALLBACK_RANKING_WEBTOONS: Webtoon[] = [
     rating: 8.9,
     views: "1.5B",
   },
-];
+].map(withPlatformMeta);
 
 export const DEV_FALLBACK_CURATION_FANTASY: Webtoon[] = [
   {
@@ -212,7 +303,7 @@ export const DEV_FALLBACK_CURATION_FANTASY: Webtoon[] = [
     rating: 8.6,
     views: "280M",
   },
-];
+].map(withPlatformMeta);
 
 export const DEV_FALLBACK_KTN_REWARD_WEBTOONS: Webtoon[] = [
   {
@@ -255,7 +346,7 @@ export const DEV_FALLBACK_KTN_REWARD_WEBTOONS: Webtoon[] = [
     views: "150M",
     ktnReward: 10,
   },
-];
+].map(withPlatformMeta);
 
 export const DEV_FALLBACK_KTN_DISCOUNT_WEBTOONS: Webtoon[] = [
   {
@@ -298,7 +389,7 @@ export const DEV_FALLBACK_KTN_DISCOUNT_WEBTOONS: Webtoon[] = [
     views: "1.7B",
     ktnDiscount: 25,
   },
-];
+].map(withPlatformMeta);
 
 export const LANGUAGES = [
   { code: "ko", label: "한국어", flag: "KR" },

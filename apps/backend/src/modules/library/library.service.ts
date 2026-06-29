@@ -18,6 +18,16 @@ type SeriesWithMeta = Prisma.SeriesGetPayload<{
   };
 }>;
 
+function compactCount(value: bigint | number | null | undefined): string {
+  const count = Number(value ?? 0);
+
+  if (count >= 1_000_000_000) return `${(count / 1_000_000_000).toFixed(1)}B`;
+  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`;
+  if (count >= 1_000) return `${(count / 1_000).toFixed(1)}K`;
+
+  return String(count);
+}
+
 @Injectable()
 export class LibraryService {
   constructor(private readonly prisma: PrismaService) {}
@@ -460,8 +470,22 @@ export class LibraryService {
         genre: formatted.genres[0] ?? 'General',
         genres: formatted.genres,
         status: formatted.status,
-        views: '0',
-        rating: 0,
+        viewCount: formatted.viewCount,
+        likeCount: formatted.likeCount,
+        favoriteCount: formatted.favoriteCount,
+        ratingAverage: formatted.ratingAverage,
+        ratingCount: formatted.ratingCount,
+        views: formatted.views,
+        rating: formatted.ratingAverage,
+        slug: formatted.slug,
+        shortDescription: formatted.shortDescription,
+        bannerImageUrl: formatted.bannerImageUrl,
+        ageRating: formatted.ageRating,
+        updateDay: formatted.updateDay,
+        isFeatured: formatted.isFeatured,
+        isWaitFree: formatted.isWaitFree,
+        seoTitle: formatted.seoTitle,
+        seoDescription: formatted.seoDescription,
         reason,
         score,
         latestEpisode: formatted.latestEpisode,
@@ -496,9 +520,24 @@ export class LibraryService {
 
     return {
       id: series.id,
+      slug: series.slug,
       title: series.title,
       description: series.description,
+      shortDescription: series.shortDescription,
       coverImageUrl: series.coverImageUrl,
+      bannerImageUrl: series.bannerImageUrl,
+      ageRating: series.ageRating,
+      updateDay: series.updateDay,
+      viewCount: series.viewCount.toString(),
+      likeCount: series.likeCount,
+      favoriteCount: series.favoriteCount,
+      ratingAverage: Number(series.ratingAverage ?? 0),
+      ratingCount: series.ratingCount,
+      isFeatured: series.isFeatured,
+      isWaitFree: series.isWaitFree,
+      seoTitle: series.seoTitle,
+      seoDescription: series.seoDescription,
+      views: compactCount(series.viewCount),
       status: series.status,
       author: series.artistGroup.name,
       genres: series.genres.map((genre) => genre.name),
