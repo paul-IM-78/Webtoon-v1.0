@@ -55,6 +55,10 @@ export interface EpisodeItem {
   isPurchased?: boolean;
   isRead?: boolean;
   isNew?: boolean;
+  scrollY?: number;
+  progressRatio?: number;
+  lastReadAt?: string;
+  completed?: boolean;
   likes: number;
 }
 

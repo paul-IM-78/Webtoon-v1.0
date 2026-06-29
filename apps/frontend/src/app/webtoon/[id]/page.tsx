@@ -34,6 +34,10 @@ interface RecentEpisodeRecord {
   seriesId: string;
   episodeId: string;
   scrollPosition?: number;
+  scrollY?: number;
+  progressRatio?: number;
+  lastReadAt?: string;
+  completed?: boolean;
   updatedAt: string;
 }
 
@@ -41,6 +45,7 @@ type RecentEpisodeStore = Record<string, RecentEpisodeRecord>;
 
 interface LibraryHistoryItem {
   scrollPosition?: number;
+  progressRatio?: number;
   episode?: {
     id?: string;
     episodeNumber?: number;
