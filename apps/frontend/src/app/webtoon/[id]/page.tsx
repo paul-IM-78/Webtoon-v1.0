@@ -56,6 +56,15 @@ interface FavoriteItem {
   };
 }
 
+interface PurchasedEpisodeItem {
+  episode?: {
+    id?: string;
+  };
+  series?: {
+    id?: string;
+  };
+}
+
 function compactCount(value: number) {
   if (value >= 1_000_000_000) return `${(value / 1_000_000_000).toFixed(1)}B`;
   if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
@@ -127,6 +136,11 @@ export default function WebtoonDetailPage() {
   const [isDetailLoading, setIsDetailLoading] = useState(true);
   const [authSession, setAuthSession] = useState<AuthSession | null>(null);
   const [serverHistory, setServerHistory] = useState<LibraryHistoryItem[]>([]);
+  const [localRecentEpisode, setLocalRecentEpisode] =
+    useState<RecentEpisodeRecord | null>(null);
+  const [purchasedEpisodeIds, setPurchasedEpisodeIds] = useState<Set<string>>(
+    () => new Set(),
+  );
   const [isFavorite, setIsFavorite] = useState(
     Boolean(DEV_FALLBACK_WEBTOON_DETAIL.isFavorite),
   );
@@ -143,6 +157,22 @@ export default function WebtoonDetailPage() {
   const firstEpisode = useMemo(() => getFirstEpisode(episodes), [episodes]);
   const latestEpisode = useMemo(() => getLatestEpisode(episodes), [episodes]);
   const hasEpisodes = episodes.length > 0;
+  const lastReadEpisodeId = useMemo(() => {
+    const episodeIds = new Set(episodes.map((episode) => episode.id));
+
+    if (authSession) {
+      const matchedHistory = serverHistory.find(
+        (item) => item.series?.id === seriesId,
+      );
+      const episodeId = matchedHistory?.episode?.id;
+      return episodeId && episodeIds.has(episodeId) ? episodeId : null;
+    }
+
+    return localRecentEpisode?.episodeId &&
+      episodeIds.has(localRecentEpisode.episodeId)
+      ? localRecentEpisode.episodeId
+      : null;
+  }, [authSession, episodes, localRecentEpisode, seriesId, serverHistory]);
 
   useEffect(() => {
     const syncSession = () => setAuthSession(getAuthSession());
@@ -153,6 +183,18 @@ export default function WebtoonDetailPage() {
       window.removeEventListener(getAuthChangeEventName(), syncSession);
     };
   }, []);
+
+  useEffect(() => {
+    const syncRecentEpisode = () => {
+      setLocalRecentEpisode(readRecentEpisode(seriesId));
+    };
+
+    syncRecentEpisode();
+    window.addEventListener("storage", syncRecentEpisode);
+    return () => {
+      window.removeEventListener("storage", syncRecentEpisode);
+    };
+  }, [seriesId]);
 
   useEffect(() => {
     let isMounted = true;
@@ -200,17 +242,21 @@ export default function WebtoonDetailPage() {
     async function fetchLibraryState() {
       if (!authSession) {
         setServerHistory([]);
+        setPurchasedEpisodeIds(new Set());
         setIsFavorite(false);
         return;
       }
 
       setIsFavoriteLoading(true);
       try {
-        const [favoriteRes, historyRes] = await Promise.all([
+        const [favoriteRes, historyRes, purchaseRes] = await Promise.all([
           fetch(apiUrl("/library/favorites/me"), {
             headers: authHeaders(authSession),
           }),
           fetch(apiUrl("/library/history/me"), {
+            headers: authHeaders(authSession),
+          }),
+          fetch(apiUrl("/library/purchases/me"), {
             headers: authHeaders(authSession),
           }),
         ]);
@@ -228,6 +274,19 @@ export default function WebtoonDetailPage() {
         if (historyRes.ok) {
           const historyJson = await historyRes.json();
           setServerHistory((historyJson.data ?? []) as LibraryHistoryItem[]);
+        }
+
+        if (purchaseRes.ok) {
+          const purchaseJson = await purchaseRes.json();
+          const purchases = (purchaseJson.data ?? []) as PurchasedEpisodeItem[];
+          setPurchasedEpisodeIds(
+            new Set(
+              purchases
+                .filter((item) => item.series?.id === seriesId)
+                .map((item) => item.episode?.id)
+                .filter((id): id is string => Boolean(id)),
+            ),
+          );
         }
       } catch (error) {
         console.error("Failed to fetch library state", error);
@@ -267,7 +326,11 @@ export default function WebtoonDetailPage() {
       return;
     }
 
-    if (!options.allowPaidNavigation && !episode.isFree) {
+    const isPurchased =
+      Boolean(episode.purchased || episode.isPurchased) ||
+      purchasedEpisodeIds.has(episode.id);
+
+    if (!options.allowPaidNavigation && !episode.isFree && !isPurchased) {
       setCtaNotice(t("webtoon.cta.purchaseRequired"));
       handlePurchaseClick(episode);
       return;
@@ -278,34 +341,24 @@ export default function WebtoonDetailPage() {
   };
 
   const handleContinueReading = () => {
-    if (authSession) {
-      const matchedHistory = serverHistory.find(
-        (item) => item.series?.id === seriesId,
-      );
-      const historyEpisode = episodes.find(
-        (episode) => episode.id === matchedHistory?.episode?.id,
-      );
+    const matchedHistory = authSession
+      ? serverHistory.find((item) => item.series?.id === seriesId)
+      : null;
+    const recentEpisode = authSession ? null : localRecentEpisode;
+    const lastReadEpisode = episodes.find(
+      (episode) =>
+        episode.id ===
+        (authSession ? matchedHistory?.episode?.id : recentEpisode?.episodeId),
+    );
 
-      if (historyEpisode) {
-        openEpisode(historyEpisode, "webtoon.cta.continueRecent", {
-          allowPaidNavigation: true,
-          resumePosition: matchedHistory?.scrollPosition,
-        });
-        return;
-      }
-    } else {
-      const recentEpisode = readRecentEpisode(seriesId);
-      const localEpisode = episodes.find(
-        (episode) => episode.id === recentEpisode?.episodeId,
-      );
-
-      if (localEpisode) {
-        openEpisode(localEpisode, "webtoon.cta.continueRecent", {
-          allowPaidNavigation: true,
-          resumePosition: recentEpisode?.scrollPosition,
-        });
-        return;
-      }
+    if (lastReadEpisode) {
+      openEpisode(lastReadEpisode, "webtoon.cta.continueRecent", {
+        allowPaidNavigation: true,
+        resumePosition: authSession
+          ? matchedHistory?.scrollPosition
+          : recentEpisode?.scrollPosition,
+      });
+      return;
     }
 
     openEpisode(firstEpisode, "webtoon.cta.continueFirst");
@@ -460,7 +513,18 @@ export default function WebtoonDetailPage() {
 
       <WalletDashboardBar balance={ktnBalance} />
 
-      <EpisodeList episodes={episodes} onPurchase={handlePurchaseClick} />
+      <EpisodeList
+        episodes={episodes}
+        latestEpisodeId={latestEpisode?.id ?? null}
+        lastReadEpisodeId={lastReadEpisodeId}
+        purchasedEpisodeIds={purchasedEpisodeIds}
+        onOpen={(episode) =>
+          openEpisode(episode, "webtoon.cta.openEpisode", {
+            allowPaidNavigation: true,
+          })
+        }
+        onPurchase={handlePurchaseClick}
+      />
 
       <PaymentBottomSheet
         episode={selectedEpisode}

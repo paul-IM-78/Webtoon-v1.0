@@ -6,7 +6,6 @@ import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   BarChart3,
-  Building2,
   CheckCircle2,
   ListFilter,
   RefreshCw,

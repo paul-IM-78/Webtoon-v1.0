@@ -240,13 +240,18 @@ export class WebtoonService {
       episodes: series.episodes.map((episode) => ({
         id: episode.id,
         number: episode.episodeNumber,
+        episodeNumber: episode.episodeNumber,
         title: episode.title,
         thumbnail: series.coverImageUrl || '',
         date: episode.publishedAt
           ? episode.publishedAt.toISOString().slice(0, 10)
           : episode.createdAt.toISOString().slice(0, 10),
+        publishedAt: episode.publishedAt?.toISOString() ?? null,
+        createdAt: episode.createdAt.toISOString(),
+        accessType: episode.accessType,
         isFree: episode.accessType === 'FREE',
         priceKtn: Number(episode.priceKtn ?? 0),
+        priceFiat: episode.priceFiat === null ? null : Number(episode.priceFiat),
         likes: 0,
       })),
     };

@@ -41,11 +41,18 @@ export interface WebtoonDetail {
 export interface EpisodeItem {
   id: string;
   number: number;
+  episodeNumber?: number;
   title: string;
   thumbnail: string;
   date: string;
+  publishedAt?: string | null;
+  createdAt?: string | null;
+  accessType?: "FREE" | "PAID";
   isFree: boolean;
   priceKtn: number;
+  priceFiat?: number | null;
+  purchased?: boolean;
+  isPurchased?: boolean;
   isRead?: boolean;
   isNew?: boolean;
   likes: number;
@@ -106,8 +113,13 @@ export const DEV_FALLBACK_EPISODES: EpisodeItem[] = Array.from({ length: 20 }, (
     }`,
     thumbnail: `https://picsum.photos/seed/ep${num}/120/80`,
     date: `2026.03.${String(num).padStart(2, "0")}`,
+    publishedAt: `2026-03-${String(num).padStart(2, "0")}T00:00:00.000Z`,
+    createdAt: `2026-03-${String(num).padStart(2, "0")}T00:00:00.000Z`,
+    accessType: isFree ? "FREE" : "PAID",
     isFree,
     priceKtn: isFree ? 0 : 3.0,
+    priceFiat: isFree ? null : 1.99,
+    purchased: num === 6 || num === 7,
     isRead: num <= 3,
     isNew: num >= 19,
     likes: Math.floor(Math.random() * 50000) + 1000,
