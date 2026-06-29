@@ -2,13 +2,13 @@
 
 import { useRef } from "react";
 import {
-  Coins,
-  Gift,
-  Zap,
   ArrowRight,
   ChevronLeft,
   ChevronRight,
-  Percent,
+  Coins,
+  Gift,
+  ShieldCheck,
+  WalletCards,
 } from "lucide-react";
 import WebtoonCard from "./WebtoonCard";
 import type { Webtoon } from "@/lib/fallbackData";
@@ -31,160 +31,157 @@ export default function TokenEconomyZone({
 
   const scroll = (
     ref: React.RefObject<HTMLDivElement | null>,
-    direction: "left" | "right"
+    direction: "left" | "right",
   ) => {
     if (!ref.current) return;
     ref.current.scrollBy({
-      left: direction === "left" ? -400 : 400,
+      left: direction === "left" ? -420 : 420,
       behavior: "smooth",
     });
   };
 
+  const navButton = (
+    ref: React.RefObject<HTMLDivElement | null>,
+    direction: "left" | "right",
+  ) => (
+    <button
+      type="button"
+      onClick={() => scroll(ref, direction)}
+      className="flex h-7 w-7 items-center justify-center rounded-full border border-white/10 text-muted transition-colors hover:border-white/20 hover:text-foreground"
+      aria-label={direction === "left" ? t("home.hero.previous") : t("home.hero.next")}
+    >
+      {direction === "left" ? (
+        <ChevronLeft className="h-3.5 w-3.5" />
+      ) : (
+        <ChevronRight className="h-3.5 w-3.5" />
+      )}
+    </button>
+  );
+
   return (
-    <section className="relative py-12 sm:py-16 overflow-hidden">
-      {/* ── Neon Background Effect ── */}
-      <div className="absolute inset-0 bg-gradient-to-b from-background via-[#0B1120] to-background" />
-      <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-secondary/50 to-transparent" />
-      <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-secondary/50 to-transparent" />
+    <section className="relative overflow-hidden py-12 sm:py-16">
+      <div className="absolute inset-0 bg-gradient-to-b from-background via-surface/60 to-background" />
+      <div className="absolute left-0 right-0 top-0 h-px bg-gradient-to-r from-transparent via-secondary/40 to-transparent" />
+      <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-primary/40 to-transparent" />
 
-      {/* Ambient glow circles */}
-      <div className="absolute top-20 -left-40 w-80 h-80 bg-secondary/5 rounded-full blur-3xl" />
-      <div className="absolute bottom-20 -right-40 w-80 h-80 bg-primary/5 rounded-full blur-3xl" />
-
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* ── Zone Header ── */}
-        <div className="text-center mb-10">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 bg-secondary/10 border border-secondary/20 rounded-full mb-4">
-            <Coins className="w-4 h-4 text-secondary animate-pulse-glow" />
+      <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="mb-10 text-center">
+          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-secondary/20 bg-secondary/10 px-4 py-1.5">
+            <Coins className="h-4 w-4 text-secondary" />
             <span className="text-sm font-semibold text-secondary">
-              KTN Token Economy
+              KTN
             </span>
           </div>
           {isFallback && (
-            <p className="text-xs text-warning mb-3">
+            <p className="mb-3 text-xs text-warning">
               {t("token.fallbackNotice")}
             </p>
           )}
-          <h2 className="text-2xl sm:text-3xl font-black text-foreground mb-2">
-            읽으면{" "}
-            <span className="text-secondary">KTN</span>이 쌓인다
+          <h2 className="mb-2 text-2xl font-black text-foreground sm:text-3xl">
+            {t("home.token.title")}
           </h2>
-          <p className="text-sm text-muted max-w-md mx-auto">
-            웹툰을 읽고 KTN 토큰을 보상받으세요. 모은 KTN으로 유료 에피소드를
-            할인 구매할 수 있습니다.
+          <p className="mx-auto max-w-xl text-sm leading-6 text-muted">
+            {t("home.token.subtitle")}
           </p>
         </div>
 
-        {/* ── Stats Row ── */}
-        <div className="grid grid-cols-3 gap-3 sm:gap-6 max-w-2xl mx-auto mb-10">
+        <div className="mx-auto mb-10 grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-3">
           {[
             {
-              icon: <Gift className="w-5 h-5" />,
-              label: "오늘의 총 보상",
-              value: "12,450 KTN",
+              icon: <Gift className="h-5 w-5" />,
+              label: t("home.token.support"),
+              value: t("home.token.supportValue"),
             },
             {
-              icon: <Zap className="w-5 h-5" />,
-              label: "참여 독자",
-              value: "38.2K",
+              icon: <ShieldCheck className="h-5 w-5" />,
+              label: t("home.token.transparency"),
+              value: t("home.token.transparencyValue"),
             },
             {
-              icon: <Percent className="w-5 h-5" />,
-              label: "최대 할인율",
-              value: "50% OFF",
+              icon: <WalletCards className="h-5 w-5" />,
+              label: t("home.token.settlement"),
+              value: t("home.token.settlementValue"),
             },
-          ].map((stat, idx) => (
+          ].map((stat) => (
             <div
-              key={idx}
-              className="text-center p-4 rounded-xl bg-surface/50 border border-secondary/10 hover:border-secondary/25 transition-colors glow-secondary"
+              key={stat.label}
+              className="rounded-xl border border-white/10 bg-surface/50 p-4 text-center transition-colors hover:border-secondary/25"
             >
-              <div className="w-10 h-10 rounded-lg bg-secondary/10 flex items-center justify-center mx-auto mb-2 text-secondary">
+              <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-lg bg-secondary/10 text-secondary">
                 {stat.icon}
               </div>
-              <p className="text-lg sm:text-xl font-bold text-foreground">
+              <p className="text-base font-bold text-foreground sm:text-lg">
                 {stat.value}
               </p>
-              <p className="text-[11px] text-muted mt-0.5">{stat.label}</p>
+              <p className="mt-0.5 text-[11px] text-muted">{stat.label}</p>
             </div>
           ))}
         </div>
 
-        {/* ── Reward Webtoons: 읽고 KTN 받기 ── */}
         <div className="mb-10">
-          <div className="flex items-center justify-between mb-4">
+          <div className="mb-4 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <div className="w-1 h-5 bg-secondary rounded-full" />
-              <h3 className="text-base sm:text-lg font-bold text-foreground">
-                🎁 읽고 KTN 받기
+              <div className="h-5 w-1 rounded-full bg-secondary" />
+              <h3 className="text-base font-bold text-foreground sm:text-lg">
+                {t("home.token.supportCreators")}
               </h3>
             </div>
             <div className="flex items-center gap-2">
-              <button
-                onClick={() => scroll(rewardScrollRef, "left")}
-                className="w-7 h-7 flex items-center justify-center rounded-full border border-secondary/20 text-secondary/60 hover:text-secondary hover:border-secondary/40 transition-colors"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" />
-              </button>
-              <button
-                onClick={() => scroll(rewardScrollRef, "right")}
-                className="w-7 h-7 flex items-center justify-center rounded-full border border-secondary/20 text-secondary/60 hover:text-secondary hover:border-secondary/40 transition-colors"
-              >
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
+              {navButton(rewardScrollRef, "left")}
+              {navButton(rewardScrollRef, "right")}
             </div>
           </div>
 
           <div
             ref={rewardScrollRef}
-            className="flex gap-4 overflow-x-auto scrollbar-hide pb-4 -mx-4 px-4 lg:mx-0 lg:px-0"
+            className="-mx-4 flex gap-4 overflow-x-auto px-4 pb-4 scrollbar-hide lg:mx-0 lg:px-0"
           >
-            {rewardWebtoons.map((w) => (
-              <WebtoonCard key={w.id} webtoon={w} variant="ktn-reward" />
+            {rewardWebtoons.map((webtoon) => (
+              <WebtoonCard
+                key={webtoon.id}
+                webtoon={webtoon}
+                variant="ktn-reward"
+              />
             ))}
           </div>
         </div>
 
-        {/* ── Discount Webtoons: 이번 주 KTN 할인작 ── */}
         <div>
-          <div className="flex items-center justify-between mb-4">
+          <div className="mb-4 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <div className="w-1 h-5 bg-primary rounded-full" />
-              <h3 className="text-base sm:text-lg font-bold text-foreground">
-                ⚡ 이번 주 KTN 할인작
+              <div className="h-5 w-1 rounded-full bg-primary" />
+              <h3 className="text-base font-bold text-foreground sm:text-lg">
+                {t("home.token.readerBenefits")}
               </h3>
             </div>
             <div className="flex items-center gap-2">
-              <button
-                onClick={() => scroll(discountScrollRef, "left")}
-                className="w-7 h-7 flex items-center justify-center rounded-full border border-primary/20 text-primary/60 hover:text-primary hover:border-primary/40 transition-colors"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" />
-              </button>
-              <button
-                onClick={() => scroll(discountScrollRef, "right")}
-                className="w-7 h-7 flex items-center justify-center rounded-full border border-primary/20 text-primary/60 hover:text-primary hover:border-primary/40 transition-colors"
-              >
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
+              {navButton(discountScrollRef, "left")}
+              {navButton(discountScrollRef, "right")}
             </div>
           </div>
 
           <div
             ref={discountScrollRef}
-            className="flex gap-4 overflow-x-auto scrollbar-hide pb-4 -mx-4 px-4 lg:mx-0 lg:px-0"
+            className="-mx-4 flex gap-4 overflow-x-auto px-4 pb-4 scrollbar-hide lg:mx-0 lg:px-0"
           >
-            {discountWebtoons.map((w) => (
-              <WebtoonCard key={w.id} webtoon={w} variant="ktn-discount" />
+            {discountWebtoons.map((webtoon) => (
+              <WebtoonCard
+                key={webtoon.id}
+                webtoon={webtoon}
+                variant="ktn-discount"
+              />
             ))}
           </div>
         </div>
 
-        {/* ── CTA ── */}
-        <div className="text-center mt-10">
-          <button className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-secondary/90 to-secondary text-background font-bold rounded-xl hover:from-secondary hover:to-secondary-dark transition-all shadow-lg shadow-secondary/20 hover:shadow-secondary/40 hover:scale-[1.02] active:scale-[0.98]">
-            KTN 리워드 더 알아보기
-            <ArrowRight className="w-4 h-4" />
-          </button>
+        <div className="mt-10 text-center">
+          <a
+            href="#search-panel"
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-secondary/90 to-secondary px-6 py-3 font-bold text-background shadow-lg shadow-secondary/20 transition-all hover:scale-[1.02] hover:shadow-secondary/40 active:scale-[0.98]"
+          >
+            {t("home.token.cta")}
+            <ArrowRight className="h-4 w-4" />
+          </a>
         </div>
       </div>
     </section>

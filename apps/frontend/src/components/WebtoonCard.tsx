@@ -1,8 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import { Star, Eye } from "lucide-react";
+import Link from "next/link";
+import { CalendarDays, Eye, Star } from "lucide-react";
 import type { Webtoon } from "@/lib/fallbackData";
+import { useI18n } from "@/i18n/I18nProvider";
 
 interface WebtoonCardProps {
   webtoon: Webtoon;
@@ -10,31 +12,52 @@ interface WebtoonCardProps {
   variant?: "default" | "ranking" | "ktn-reward" | "ktn-discount";
 }
 
+const updateDayLabels: Record<string, string> = {
+  MON: "Mon",
+  TUE: "Tue",
+  WED: "Wed",
+  THU: "Thu",
+  FRI: "Fri",
+  SAT: "Sat",
+  SUN: "Sun",
+  IRREGULAR: "Irregular",
+};
+
+function statusKey(status?: string) {
+  if (status === "COMPLETED") return "home.card.completed";
+  if (status === "HIATUS") return "home.card.hiatus";
+  return "home.card.ongoing";
+}
+
 export default function WebtoonCard({
   webtoon,
   rank,
   variant = "default",
 }: WebtoonCardProps) {
+  const { t } = useI18n();
+  const href = `/webtoon/${encodeURIComponent(webtoon.id)}`;
+  const thumbnail = webtoon.coverImageUrl || webtoon.thumbnail;
+
   return (
-    <div className="group relative flex-shrink-0 w-[160px] sm:w-[180px] cursor-pointer">
-      {/* Thumbnail */}
-      <div className="relative aspect-[3/4] rounded-xl overflow-hidden bg-surface">
+    <Link
+      href={href}
+      className="group relative block w-[160px] flex-shrink-0 sm:w-[180px]"
+    >
+      <div className="relative aspect-[3/4] overflow-hidden rounded-xl bg-surface">
         <Image
-          src={webtoon.thumbnail}
+          src={thumbnail}
           alt={webtoon.title}
           fill
           className="object-cover transition-transform duration-500 group-hover:scale-110"
           sizes="180px"
         />
 
-        {/* Gradient Overlay */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent opacity-80 transition-opacity duration-300 group-hover:opacity-100" />
 
-        {/* Rank Badge */}
         {rank !== undefined && (
-          <div className="absolute -top-1 -left-1 z-10">
+          <div className="absolute left-0 top-0 z-10">
             <div
-              className={`w-10 h-10 flex items-center justify-center rounded-br-xl rounded-tl-xl font-black text-lg ${
+              className={`flex h-10 w-10 items-center justify-center rounded-br-xl font-black text-lg ${
                 rank <= 3
                   ? "bg-primary text-white"
                   : "bg-surface-light/90 text-white"
@@ -45,60 +68,86 @@ export default function WebtoonCard({
           </div>
         )}
 
-        {/* NEW Badge */}
-        {webtoon.isNew && (
-          <div className="absolute top-2 right-2 z-10">
-            <span className="px-2 py-0.5 bg-secondary text-background text-[10px] font-bold rounded-full uppercase tracking-wider">
+        <div className="absolute left-2 top-2 z-10 flex flex-wrap gap-1.5">
+          {webtoon.isNew && (
+            <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-background">
               NEW
             </span>
-          </div>
-        )}
+          )}
+          {webtoon.isWaitFree && (
+            <span className="rounded-full border border-primary/30 bg-primary/85 px-2 py-0.5 text-[10px] font-bold text-white">
+              {t("home.card.waitFree")}
+            </span>
+          )}
+          {webtoon.isFree && (
+            <span className="rounded-full border border-success/30 bg-success/85 px-2 py-0.5 text-[10px] font-bold text-white">
+              {t("home.card.freeStart")}
+            </span>
+          )}
+        </div>
 
-        {/* KTN Reward Badge */}
         {variant === "ktn-reward" && webtoon.ktnReward && (
-          <div className="absolute top-2 right-2 z-10">
-            <span className="px-2 py-1 bg-secondary/90 text-background text-[11px] font-bold rounded-lg backdrop-blur-sm">
+          <div className="absolute right-2 top-2 z-10">
+            <span className="rounded-lg bg-secondary/90 px-2 py-1 text-[11px] font-bold text-background backdrop-blur-sm">
               +{webtoon.ktnReward} KTN
             </span>
           </div>
         )}
 
-        {/* KTN Discount Badge */}
         {variant === "ktn-discount" && webtoon.ktnDiscount && (
-          <div className="absolute top-2 right-2 z-10">
-            <span className="px-2 py-1 bg-primary/90 text-white text-[11px] font-bold rounded-lg backdrop-blur-sm">
+          <div className="absolute right-2 top-2 z-10">
+            <span className="rounded-lg bg-primary/90 px-2 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
               -{webtoon.ktnDiscount}% KTN
             </span>
           </div>
         )}
 
-        {/* Hover CTA */}
-        <div className="absolute bottom-3 left-3 right-3 opacity-0 group-hover:opacity-100 transition-all duration-300 translate-y-2 group-hover:translate-y-0">
-          <button className="w-full py-2 bg-primary hover:bg-primary-dark text-white text-xs font-semibold rounded-lg transition-colors">
-            바로 보기
-          </button>
+        <div className="absolute bottom-3 left-3 right-3 translate-y-2 opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
+          <span className="block rounded-lg bg-primary py-2 text-center text-xs font-semibold text-white transition-colors group-hover:bg-primary-dark">
+            {t("home.card.open")}
+          </span>
         </div>
       </div>
 
-      {/* Info */}
       <div className="mt-2.5 px-0.5">
-        <h3 className="text-sm font-semibold text-foreground truncate group-hover:text-primary transition-colors">
+        <h3 className="truncate text-sm font-semibold text-foreground transition-colors group-hover:text-primary">
           {webtoon.title}
         </h3>
-        <p className="text-xs text-muted mt-0.5 truncate">{webtoon.author}</p>
-        <div className="flex items-center gap-2 mt-1.5">
-          <div className="flex items-center gap-0.5">
-            <Star className="w-3 h-3 text-warning fill-warning" />
+        <p className="mt-0.5 truncate text-xs text-muted">{webtoon.author}</p>
+        {webtoon.shortDescription && (
+          <p className="mt-1 line-clamp-2 min-h-[32px] text-[11px] leading-4 text-muted/75">
+            {webtoon.shortDescription}
+          </p>
+        )}
+
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="flex items-center gap-0.5">
+            <Star className="h-3 w-3 fill-warning text-warning" />
             <span className="text-[11px] font-medium text-foreground">
-              {webtoon.rating}
+              {(webtoon.ratingAverage ?? webtoon.rating).toFixed(1)}
             </span>
-          </div>
-          <div className="flex items-center gap-0.5">
-            <Eye className="w-3 h-3 text-muted" />
+          </span>
+          <span className="flex items-center gap-0.5">
+            <Eye className="h-3 w-3 text-muted" />
             <span className="text-[11px] text-muted">{webtoon.views}</span>
-          </div>
+          </span>
+          {webtoon.updateDay && (
+            <span className="flex items-center gap-0.5 text-[11px] text-muted">
+              <CalendarDays className="h-3 w-3" />
+              {updateDayLabels[webtoon.updateDay] ?? webtoon.updateDay}
+            </span>
+          )}
+        </div>
+
+        <div className="mt-1.5 flex flex-wrap gap-1">
+          <span className="rounded bg-surface px-1.5 py-0.5 text-[10px] text-muted">
+            {t(statusKey(webtoon.status))}
+          </span>
+          <span className="rounded bg-surface px-1.5 py-0.5 text-[10px] text-muted">
+            {webtoon.genre}
+          </span>
         </div>
       </div>
-    </div>
+    </Link>
   );
 }

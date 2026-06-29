@@ -1,84 +1,107 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 import WebtoonCard from "./WebtoonCard";
 import type { Webtoon } from "@/lib/fallbackData";
+import { useI18n } from "@/i18n/I18nProvider";
 
 interface CurationRowProps {
-  title: string;
+  title?: string;
+  titleKey?: string;
   subtitle?: string;
-  icon?: React.ReactNode;
+  subtitleKey?: string;
+  icon?: ReactNode;
   webtoons: Webtoon[];
+  isFallback?: boolean;
 }
 
 export default function CurationRow({
   title,
+  titleKey,
   subtitle,
+  subtitleKey,
   icon,
   webtoons,
+  isFallback = false,
 }: CurationRowProps) {
+  const { t } = useI18n();
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const scroll = (direction: "left" | "right") => {
     if (!scrollRef.current) return;
-    const amount = 400;
     scrollRef.current.scrollBy({
-      left: direction === "left" ? -amount : amount,
+      left: direction === "left" ? -420 : 420,
       behavior: "smooth",
     });
   };
 
+  const resolvedTitle = titleKey ? t(titleKey) : title;
+  const resolvedSubtitle = subtitleKey ? t(subtitleKey) : subtitle;
+
   return (
     <section className="py-8 sm:py-10">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-5">
-          <div className="flex items-center gap-2.5">
-            {icon || (
-              <Sparkles className="w-5 h-5 text-primary" />
-            )}
-            <div>
-              <h2 className="text-lg sm:text-xl font-bold text-foreground">
-                {title}
-              </h2>
-              {subtitle && (
-                <p className="text-xs text-muted mt-0.5">{subtitle}</p>
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="mb-5 flex items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            {icon || <Sparkles className="h-5 w-5 flex-shrink-0 text-primary" />}
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-lg font-bold text-foreground sm:text-xl">
+                  {resolvedTitle}
+                </h2>
+                {isFallback && (
+                  <span className="rounded-full border border-warning/30 bg-warning/10 px-2 py-0.5 text-[10px] font-bold text-warning">
+                    DEV FALLBACK
+                  </span>
+                )}
+              </div>
+              {resolvedSubtitle && (
+                <p className="mt-0.5 text-xs text-muted">{resolvedSubtitle}</p>
               )}
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={() => scroll("left")}
-              className="w-8 h-8 flex items-center justify-center rounded-full border border-white/10 hover:border-white/20 text-muted hover:text-foreground transition-colors"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 text-muted transition-colors hover:border-white/20 hover:text-foreground"
+              aria-label={t("home.hero.previous")}
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="h-4 w-4" />
             </button>
             <button
+              type="button"
               onClick={() => scroll("right")}
-              className="w-8 h-8 flex items-center justify-center rounded-full border border-white/10 hover:border-white/20 text-muted hover:text-foreground transition-colors"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 text-muted transition-colors hover:border-white/20 hover:text-foreground"
+              aria-label={t("home.hero.next")}
             >
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="h-4 w-4" />
             </button>
             <a
-              href="#"
-              className="hidden sm:inline-block text-xs text-muted hover:text-primary transition-colors ml-2"
+              href="#search-panel"
+              className="ml-2 hidden text-xs text-muted transition-colors hover:text-primary sm:inline-block"
             >
-              전체보기 →
+              {t("home.viewAll")}
             </a>
           </div>
         </div>
 
-        {/* Scrollable Cards */}
-        <div
-          ref={scrollRef}
-          className="flex gap-4 overflow-x-auto scrollbar-hide pb-4 -mx-4 px-4 lg:mx-0 lg:px-0"
-        >
-          {webtoons.map((webtoon) => (
-            <WebtoonCard key={webtoon.id} webtoon={webtoon} />
-          ))}
-        </div>
+        {webtoons.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-white/10 bg-surface/40 px-4 py-10 text-center text-sm text-muted">
+            {t("home.empty")}
+          </div>
+        ) : (
+          <div
+            ref={scrollRef}
+            className="-mx-4 flex gap-4 overflow-x-auto px-4 pb-4 scrollbar-hide lg:mx-0 lg:px-0"
+          >
+            {webtoons.map((webtoon) => (
+              <WebtoonCard key={webtoon.id} webtoon={webtoon} />
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );

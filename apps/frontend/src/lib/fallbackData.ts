@@ -21,6 +21,7 @@ export interface Webtoon {
   ratingCount: number;
   isFeatured: boolean;
   isWaitFree: boolean;
+  status?: string;
   seoTitle: string | null;
   seoDescription: string | null;
   rating: number;
@@ -101,6 +102,7 @@ function withPlatformMeta(item: WebtoonSeed, index: number): Webtoon {
     ratingCount: item.ratingCount ?? 1_000 + index * 120,
     isFeatured: item.isFeatured ?? index < 3,
     isWaitFree: item.isWaitFree ?? index % 3 === 0,
+    status: item.status ?? (index % 5 === 0 ? "COMPLETED" : "ONGOING"),
     seoTitle: item.seoTitle ?? item.title,
     seoDescription: item.seoDescription ?? item.shortDescription ?? null,
   };

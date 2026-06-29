@@ -1,6 +1,13 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { ArtistGroup, Genre, Prisma, Series, SeriesStatus } from '@prisma/client';
+import {
+  ArtistGroup,
+  Genre,
+  Prisma,
+  Series,
+  SeriesStatus,
+  UpdateDay,
+} from '@prisma/client';
 
 type SeriesWithRelations = Series & {
   artistGroup: ArtistGroup | null;
@@ -11,7 +18,12 @@ interface SearchParams {
   search?: string;
   genre?: string;
   status?: SeriesStatus;
-  sortBy?: 'latest' | 'popular' | 'rating';
+  updateDay?: UpdateDay;
+  isFeatured?: boolean;
+  isWaitFree?: boolean;
+  hasFreeEpisode?: boolean;
+  excludeDraft?: boolean;
+  sortBy?: 'latest' | 'popular' | 'rating' | 'new';
   page?: number;
   limit?: number;
 }
@@ -96,6 +108,11 @@ export class WebtoonService {
       search,
       genre,
       status,
+      updateDay,
+      isFeatured,
+      isWaitFree,
+      hasFreeEpisode,
+      excludeDraft,
       sortBy = 'latest',
       page = 1,
       limit = 20,
@@ -121,6 +138,24 @@ export class WebtoonService {
 
     if (status) {
       where.status = status;
+    } else if (excludeDraft) {
+      where.status = { not: 'DRAFT' };
+    }
+
+    if (updateDay) {
+      where.updateDay = updateDay;
+    }
+
+    if (typeof isFeatured === 'boolean') {
+      where.isFeatured = isFeatured;
+    }
+
+    if (typeof isWaitFree === 'boolean') {
+      where.isWaitFree = isWaitFree;
+    }
+
+    if (hasFreeEpisode) {
+      where.episodes = { some: { accessType: 'FREE' } };
     }
 
     const orderBy: Prisma.SeriesOrderByWithRelationInput =
@@ -128,6 +163,8 @@ export class WebtoonService {
         ? { viewCount: 'desc' }
         : sortBy === 'rating'
           ? { ratingAverage: 'desc' }
+          : sortBy === 'new'
+            ? { createdAt: 'desc' }
           : { updatedAt: 'desc' };
 
     const totalCount = await this.prisma.series.count({ where });

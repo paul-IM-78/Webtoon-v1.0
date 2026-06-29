@@ -8,7 +8,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { WebtoonService } from './webtoon.service.js';
-import type { SeriesStatus } from '@prisma/client';
+import type { SeriesStatus, UpdateDay } from '@prisma/client';
 import { AuthGuard } from '../../common/auth/auth.guard.js';
 import { CurrentUser } from '../../common/auth/current-user.decorator.js';
 import type { AuthenticatedUser } from '../../common/auth/auth.types.js';
@@ -31,7 +31,13 @@ export class WebtoonController {
     @Query('search') search?: string,
     @Query('genre') genre?: string,
     @Query('status') status?: SeriesStatus,
-    @Query('sortBy') sortBy?: 'latest' | 'popular' | 'rating',
+    @Query('updateDay') updateDay?: UpdateDay,
+    @Query('isFeatured') isFeatured?: string,
+    @Query('isWaitFree') isWaitFree?: string,
+    @Query('hasFreeEpisode') hasFreeEpisode?: string,
+    @Query('excludeDraft') excludeDraft?: string,
+    @Query('sortBy') sortBy?: 'latest' | 'popular' | 'rating' | 'new',
+    @Query('sort') sort?: 'latest' | 'popular' | 'rating' | 'new',
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
@@ -39,7 +45,12 @@ export class WebtoonController {
       search,
       genre,
       status,
-      sortBy,
+      updateDay,
+      isFeatured: isFeatured === undefined ? undefined : isFeatured === 'true',
+      isWaitFree: isWaitFree === undefined ? undefined : isWaitFree === 'true',
+      hasFreeEpisode: hasFreeEpisode === 'true',
+      excludeDraft: excludeDraft === 'true',
+      sortBy: sortBy ?? sort,
       page: page ? parseInt(page, 10) : undefined,
       limit: limit ? parseInt(limit, 10) : undefined,
     });
