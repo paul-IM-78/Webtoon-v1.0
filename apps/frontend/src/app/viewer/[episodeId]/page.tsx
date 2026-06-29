@@ -8,7 +8,16 @@ import React, {
   useState,
 } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { ChevronLeft, Heart, MoreVertical, Share2 } from "lucide-react";
+import {
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  Heart,
+  List,
+  Lock,
+  MoreVertical,
+  Share2,
+} from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import PaymentModal from "@/components/PaymentModal";
 import { useI18n } from "@/i18n/I18nProvider";
@@ -17,9 +26,12 @@ import { authHeaders, getAuthSession } from "@/lib/auth";
 
 const RECENT_EPISODES_STORAGE_KEY = "ktoon.recentEpisodes";
 const VIEWER_PROGRESS_STORAGE_KEY = "ktoon.viewerProgress";
+const VIEWER_ANON_ID_STORAGE_KEY = "ktoon.viewerAnonId";
 const MAX_LOCAL_PROGRESS_ITEMS = 100;
 const LOCAL_SAVE_DELAY_MS = 700;
 const SERVER_SAVE_DELAY_MS = 2200;
+const WATERMARK_ENABLED =
+  process.env.NEXT_PUBLIC_VIEWER_WATERMARK_ENABLED !== "false";
 
 interface ViewerProgressRecord {
   seriesId: string;
@@ -37,6 +49,31 @@ type RecentEpisodeStore = Record<string, ViewerProgressRecord>;
 
 interface LibraryHistoryItem {
   scrollPosition?: number;
+  episode?: {
+    id?: string;
+  };
+  series?: {
+    id?: string;
+  };
+}
+
+interface ViewerEpisodeItem {
+  id: string;
+  number: number;
+  episodeNumber?: number;
+  title: string;
+  accessType?: "FREE" | "PAID";
+  isFree?: boolean;
+  priceKtn?: number;
+  priceFiat?: number | null;
+  purchased?: boolean;
+  isPurchased?: boolean;
+  publishedAt?: string | null;
+  createdAt?: string | null;
+  date?: string;
+}
+
+interface PurchasedEpisodeItem {
   episode?: {
     id?: string;
   };
@@ -155,6 +192,132 @@ function buildProgressRecord(
   };
 }
 
+function getEpisodeNumber(episode: ViewerEpisodeItem) {
+  return Number(episode.episodeNumber ?? episode.number ?? 0);
+}
+
+function getEpisodeTimestamp(episode: ViewerEpisodeItem) {
+  const raw = episode.publishedAt ?? episode.createdAt ?? episode.date ?? "";
+  const parsed = Date.parse(raw.replace(/\./g, "-"));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function sortEpisodesForNavigation(episodes: ViewerEpisodeItem[]) {
+  return [...episodes].sort((a, b) => {
+    const numberA = getEpisodeNumber(a);
+    const numberB = getEpisodeNumber(b);
+    if (numberA !== numberB) return numberA - numberB;
+
+    const dateDiff = getEpisodeTimestamp(a) - getEpisodeTimestamp(b);
+    if (dateDiff !== 0) return dateDiff;
+
+    return a.id.localeCompare(b.id);
+  });
+}
+
+function findCurrentEpisodeIndex(
+  episodes: ViewerEpisodeItem[],
+  currentEpisodeId: string,
+) {
+  const numericEpisodeId = Number(currentEpisodeId);
+
+  return episodes.findIndex((episode) => {
+    if (episode.id === currentEpisodeId) return true;
+    return (
+      Number.isFinite(numericEpisodeId) &&
+      getEpisodeNumber(episode) === numericEpisodeId
+    );
+  });
+}
+
+function isEpisodePurchased(
+  episode: ViewerEpisodeItem | null,
+  purchasedEpisodeIds: Set<string>,
+) {
+  if (!episode) return false;
+  return (
+    Boolean(episode.purchased || episode.isPurchased) ||
+    purchasedEpisodeIds.has(episode.id)
+  );
+}
+
+function isEpisodeAccessible(
+  episode: ViewerEpisodeItem | null,
+  purchasedEpisodeIds: Set<string>,
+) {
+  if (!episode) return false;
+  return (
+    episode.isFree ||
+    episode.accessType === "FREE" ||
+    isEpisodePurchased(episode, purchasedEpisodeIds)
+  );
+}
+
+function viewerHref(episode: ViewerEpisodeItem, seriesId: string) {
+  const params = new URLSearchParams({ seriesId });
+  return `/viewer/${encodeURIComponent(episode.id)}?${params.toString()}`;
+}
+
+function shortIdentifier(value: string, prefix = "user") {
+  const compact = value.replace(/[^a-zA-Z0-9]/g, "");
+  if (!compact) return prefix;
+  if (compact.length <= 12) return `${prefix}_${compact}`;
+  return `${prefix}_${compact.slice(0, 6)}${compact.slice(-4)}`;
+}
+
+function shortWalletAddress(value: string) {
+  if (value.length <= 12) return `wallet_${value}`;
+  return `wallet_${value.slice(0, 6)}${value.slice(-4)}`;
+}
+
+function getOrCreateAnonymousViewerId() {
+  if (typeof window === "undefined") return "anon_pending";
+
+  const existing = window.localStorage.getItem(VIEWER_ANON_ID_STORAGE_KEY);
+  if (existing) return existing;
+
+  const random =
+    typeof window.crypto?.getRandomValues === "function"
+      ? Array.from(window.crypto.getRandomValues(new Uint8Array(4)))
+          .map((byte) => byte.toString(36).padStart(2, "0"))
+          .join("")
+          .slice(0, 8)
+      : Math.random().toString(36).slice(2, 10);
+  const anonId = `anon_${random}`;
+  window.localStorage.setItem(VIEWER_ANON_ID_STORAGE_KEY, anonId);
+  return anonId;
+}
+
+function getViewerWatermarkIdentifier() {
+  const authSession = getAuthSession();
+  if (!authSession) return getOrCreateAnonymousViewerId();
+
+  if (authSession.user.walletAddress) {
+    return shortWalletAddress(authSession.user.walletAddress);
+  }
+
+  if (authSession.user.id) {
+    return shortIdentifier(authSession.user.id, "user");
+  }
+
+  if (authSession.user.nickname) {
+    return shortIdentifier(authSession.user.nickname, "user");
+  }
+
+  return getOrCreateAnonymousViewerId();
+}
+
+function isEditableTarget(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) return false;
+  const tagName = target.tagName.toLowerCase();
+  return (
+    tagName === "input" ||
+    tagName === "textarea" ||
+    tagName === "select" ||
+    target.isContentEditable
+  );
+}
+
 export default function WebtoonViewerPage() {
   const params = useParams();
   const router = useRouter();
@@ -173,14 +336,43 @@ export default function WebtoonViewerPage() {
   const [isLoadingImages, setIsLoadingImages] = useState(true);
   const [loadedEagerImages, setLoadedEagerImages] = useState(0);
   const [viewerNotice, setViewerNotice] = useState("");
+  const [watermarkIdentifier, setWatermarkIdentifier] = useState("");
+  const [seriesTitle, setSeriesTitle] = useState("");
+  const [episodes, setEpisodes] = useState<ViewerEpisodeItem[]>([]);
+  const [purchasedEpisodeIds, setPurchasedEpisodeIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [paymentEpisode, setPaymentEpisode] =
+    useState<ViewerEpisodeItem | null>(null);
 
   const lastScrollYRef = useRef(0);
   const localSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const serverSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const restoreAttemptedRef = useRef(false);
   const userScrollIntentRef = useRef(false);
+  const protectionNoticeShownRef = useRef(false);
 
   const eagerImageCount = useMemo(() => Math.min(images.length, 2), [images]);
+  const sortedEpisodes = useMemo(
+    () => sortEpisodesForNavigation(episodes),
+    [episodes],
+  );
+  const currentEpisodeIndex = useMemo(
+    () => findCurrentEpisodeIndex(sortedEpisodes, episodeId),
+    [episodeId, sortedEpisodes],
+  );
+  const currentEpisode =
+    currentEpisodeIndex >= 0 ? sortedEpisodes[currentEpisodeIndex] : null;
+  const previousEpisode =
+    currentEpisodeIndex > 0 ? sortedEpisodes[currentEpisodeIndex - 1] : null;
+  const nextEpisode =
+    currentEpisodeIndex >= 0 && currentEpisodeIndex < sortedEpisodes.length - 1
+      ? sortedEpisodes[currentEpisodeIndex + 1]
+      : null;
+  const watermarkEpisodeNumber = currentEpisode
+    ? getEpisodeNumber(currentEpisode)
+    : episodeId;
+  const watermarkText = `K-TOON · ${watermarkIdentifier || "viewer"} · EP ${watermarkEpisodeNumber}`;
 
   const clearSaveTimers = useCallback(() => {
     if (localSaveTimerRef.current) {
@@ -246,6 +438,13 @@ export default function WebtoonViewerPage() {
     }, SERVER_SAVE_DELAY_MS);
   }, [saveCurrentProgress]);
 
+  const showProtectionNotice = useCallback(() => {
+    if (protectionNoticeShownRef.current) return;
+    protectionNoticeShownRef.current = true;
+    setViewerNotice(t("viewer.contentProtectionRestricted"));
+    window.setTimeout(() => setViewerNotice(""), 2800);
+  }, [t]);
+
   useEffect(() => {
     restoreAttemptedRef.current = false;
     userScrollIntentRef.current = false;
@@ -253,6 +452,27 @@ export default function WebtoonViewerPage() {
     setViewerNotice("");
     clearSaveTimers();
   }, [clearSaveTimers, episodeId, seriesId]);
+
+  useEffect(() => {
+    setWatermarkIdentifier(getViewerWatermarkIdentifier());
+  }, []);
+
+  useEffect(() => {
+    const handleProtectedShortcut = (event: KeyboardEvent) => {
+      if (isEditableTarget(event.target)) return;
+      const key = event.key.toLowerCase();
+      const isSaveOrPrint = key === "s" || key === "p";
+      if (!isSaveOrPrint || !(event.ctrlKey || event.metaKey)) return;
+
+      event.preventDefault();
+      showProtectionNotice();
+    };
+
+    window.addEventListener("keydown", handleProtectedShortcut);
+    return () => {
+      window.removeEventListener("keydown", handleProtectedShortcut);
+    };
+  }, [showProtectionNotice]);
 
   useEffect(() => {
     const fetchEpisode = async () => {
@@ -281,6 +501,78 @@ export default function WebtoonViewerPage() {
 
     fetchEpisode();
   }, [episodeId, seriesId]);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function fetchSeriesEpisodes() {
+      try {
+        const authSession = getAuthSession();
+        const res = await fetch(apiUrl(`/webtoons/${seriesId}`), {
+          headers: authHeaders(authSession),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const data = await res.json();
+        if (!isMounted) return;
+
+        setSeriesTitle(String(data.webtoon?.title ?? ""));
+        setEpisodes(Array.isArray(data.episodes) ? data.episodes : []);
+      } catch (error) {
+        console.error("Failed to fetch viewer episode navigation", error);
+        if (!isMounted) return;
+        setSeriesTitle("");
+        setEpisodes([]);
+      }
+    }
+
+    fetchSeriesEpisodes();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [seriesId]);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function fetchPurchases() {
+      const authSession = getAuthSession();
+      if (!authSession) {
+        setPurchasedEpisodeIds(new Set());
+        return;
+      }
+
+      try {
+        const res = await fetch(apiUrl("/library/purchases/me"), {
+          headers: authHeaders(authSession),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const json = await res.json();
+        const purchases = (json.data ?? []) as PurchasedEpisodeItem[];
+        if (!isMounted) return;
+
+        setPurchasedEpisodeIds(
+          new Set(
+            purchases
+              .filter((item) => item.series?.id === seriesId)
+              .map((item) => item.episode?.id)
+              .filter((id): id is string => Boolean(id)),
+          ),
+        );
+      } catch (error) {
+        console.error("Failed to fetch purchased episodes for viewer", error);
+        if (isMounted) setPurchasedEpisodeIds(new Set());
+      }
+    }
+
+    fetchPurchases();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [seriesId]);
 
   useEffect(() => {
     const markUserIntent = () => {
@@ -424,7 +716,30 @@ export default function WebtoonViewerPage() {
     };
   }, [clearSaveTimers, saveCurrentProgress]);
 
+  const openEpisode = (episode: ViewerEpisodeItem | null) => {
+    if (!episode) return;
+
+    saveCurrentProgress({ immediateServer: true });
+
+    if (!isEpisodeAccessible(episode, purchasedEpisodeIds)) {
+      setPaymentEpisode(episode);
+      setIsPaymentOpen(true);
+      setViewerNotice(t("viewer.paidEpisodeNotice"));
+      window.setTimeout(() => setViewerNotice(""), 2600);
+      return;
+    }
+
+    router.push(viewerHref(episode, seriesId));
+  };
+
   const handlePaymentSuccess = () => {
+    const targetEpisode = paymentEpisode;
+    if (targetEpisode) {
+      router.push(viewerHref(targetEpisode, seriesId));
+      setPaymentEpisode(null);
+      return;
+    }
+
     setTimeout(() => {
       router.push(`/viewer/${Number(episodeId) + 1}?seriesId=${seriesId}`);
     }, 500);
@@ -480,7 +795,7 @@ export default function WebtoonViewerPage() {
         </div>
       )}
 
-      <div className="mx-auto flex min-h-screen w-full max-w-2xl flex-col bg-neutral-900">
+      <div className="mx-auto flex min-h-screen w-full max-w-2xl flex-col bg-neutral-900 pb-[calc(5.75rem+env(safe-area-inset-bottom))]">
         {isImageFallback && (
           <div className="mt-16 border-b border-warning/20 bg-warning/10 px-4 py-3 text-center text-xs text-warning">
             {t("viewer.imageFallback")}
@@ -491,36 +806,68 @@ export default function WebtoonViewerPage() {
           <div className="sr-only">Image source: {imageSource}</div>
         )}
 
-        {isLoadingImages ? (
-          <div className="space-y-4 px-4 pt-20">
-            {Array.from({ length: 4 }).map((_, idx) => (
-              <div
-                key={idx}
-                className="h-[560px] w-full animate-pulse rounded bg-neutral-800"
+        <div
+          className="relative select-none"
+          style={{ WebkitUserSelect: "none" }}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            showProtectionNotice();
+          }}
+        >
+          {isLoadingImages ? (
+            <div className="space-y-4 px-4 pt-20">
+              {Array.from({ length: 4 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="h-[560px] w-full animate-pulse rounded bg-neutral-800"
+                />
+              ))}
+            </div>
+          ) : images.length > 0 ? (
+            images.map((src, idx) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                key={src}
+                src={src}
+                alt={`${episodeTitle || `${t("viewer.episodePrefix")} ${episodeId}${t("viewer.episodeSuffix")}`} ${idx + 1}${t("viewer.pageSuffix")}`}
+                className="h-auto w-full select-none object-cover"
+                loading={idx < 2 ? "eager" : "lazy"}
+                draggable={false}
+                onDragStart={(event) => {
+                  event.preventDefault();
+                  showProtectionNotice();
+                }}
+                onLoad={() => {
+                  if (idx < 2) {
+                    setLoadedEagerImages((count) => Math.min(count + 1, 2));
+                  }
+                }}
               />
-            ))}
-          </div>
-        ) : images.length > 0 ? (
-          images.map((src, idx) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              key={src}
-              src={src}
-              alt={`${episodeTitle || `${t("viewer.episodePrefix")} ${episodeId}${t("viewer.episodeSuffix")}`} ${idx + 1}${t("viewer.pageSuffix")}`}
-              className="h-auto w-full select-none object-cover"
-              loading={idx < 2 ? "eager" : "lazy"}
-              onLoad={() => {
-                if (idx < 2) {
-                  setLoadedEagerImages((count) => Math.min(count + 1, 2));
-                }
-              }}
-            />
-          ))
-        ) : (
-          <div className="flex min-h-[60vh] items-center justify-center px-4 pt-20 text-center text-sm text-white/50">
-            {t("viewer.emptyImages")}
-          </div>
-        )}
+            ))
+          ) : (
+            <div className="flex min-h-[60vh] items-center justify-center px-4 pt-20 text-center text-sm text-white/50">
+              {t("viewer.emptyImages")}
+            </div>
+          )}
+
+          {WATERMARK_ENABLED && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-20 overflow-hidden opacity-[0.08] mix-blend-screen"
+            >
+              <div className="-ml-20 -mt-16 grid w-[140%] grid-cols-2 gap-x-12 gap-y-24 text-[11px] font-semibold uppercase tracking-[0.28em] text-white sm:grid-cols-3">
+                {Array.from({ length: 96 }).map((_, index) => (
+                  <span
+                    key={index}
+                    className="block rotate-[-18deg] whitespace-nowrap"
+                  >
+                    {watermarkText}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
 
         <div className="relative z-10 mt-[-150px] flex flex-col items-center justify-center bg-gradient-to-t from-black via-black to-transparent px-4 py-32 pb-40">
           <div className="mb-12 h-px w-full max-w-md bg-white/10" />
@@ -549,13 +896,100 @@ export default function WebtoonViewerPage() {
         </div>
       </div>
 
+      <nav
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-black/90 px-3 pt-2 backdrop-blur-md"
+        style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}
+      >
+        <div className="mx-auto max-w-2xl">
+          <div className="mb-2 flex items-center justify-between gap-3 px-1 text-[11px] text-white/55">
+            <span className="truncate">
+              {currentEpisode
+                ? `${t("viewer.currentEpisode")} ${getEpisodeNumber(currentEpisode)}${t("viewer.episodeSuffix")}`
+                : t("viewer.currentEpisode")}
+            </span>
+            {seriesTitle && <span className="truncate">{seriesTitle}</span>}
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              disabled={!previousEpisode}
+              onClick={() => openEpisode(previousEpisode)}
+              className="flex h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2 text-xs font-semibold text-white transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-35"
+              aria-label={t("viewer.openPreviousEpisode")}
+            >
+              <ChevronLeft className="h-4 w-4 flex-shrink-0" />
+              <span className="truncate">
+                {previousEpisode
+                  ? isEpisodeAccessible(previousEpisode, purchasedEpisodeIds)
+                    ? t("viewer.previousEpisode")
+                    : t("viewer.paidEpisode")
+                  : t("viewer.firstEpisodeNotice")}
+              </span>
+              {previousEpisode &&
+                !isEpisodeAccessible(previousEpisode, purchasedEpisodeIds) && (
+                  <Lock className="h-3.5 w-3.5 flex-shrink-0 text-secondary" />
+                )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                saveCurrentProgress({ immediateServer: true });
+                router.push(`/webtoon/${encodeURIComponent(seriesId)}#episodes`);
+              }}
+              className="flex h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-primary/35 bg-primary/15 px-2 text-xs font-semibold text-primary transition hover:bg-primary/25"
+              aria-label={t("viewer.goToSeriesDetail")}
+            >
+              <List className="h-4 w-4 flex-shrink-0" />
+              <span className="truncate">{t("viewer.episodeList")}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={!nextEpisode}
+              onClick={() => openEpisode(nextEpisode)}
+              className="flex h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2 text-xs font-semibold text-white transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-35"
+              aria-label={t("viewer.openNextEpisode")}
+            >
+              {nextEpisode &&
+                !isEpisodeAccessible(nextEpisode, purchasedEpisodeIds) && (
+                  <Lock className="h-3.5 w-3.5 flex-shrink-0 text-secondary" />
+                )}
+              <span className="truncate">
+                {nextEpisode
+                  ? isEpisodeAccessible(nextEpisode, purchasedEpisodeIds)
+                    ? t("viewer.nextEpisodeShort")
+                    : t("viewer.paidEpisode")
+                  : t("viewer.lastEpisodeNotice")}
+              </span>
+              <ChevronRight className="h-4 w-4 flex-shrink-0" />
+            </button>
+          </div>
+
+          {nextEpisode &&
+            !isEpisodeAccessible(nextEpisode, purchasedEpisodeIds) && (
+              <p className="mt-2 flex items-center justify-center gap-1 text-[11px] text-secondary">
+                <BookOpen className="h-3.5 w-3.5" />
+                {t("viewer.payThenReadNext")}
+              </p>
+            )}
+        </div>
+      </nav>
+
       <PaymentModal
         isOpen={isPaymentOpen}
-        onClose={() => setIsPaymentOpen(false)}
+        onClose={() => {
+          setIsPaymentOpen(false);
+          setPaymentEpisode(null);
+        }}
         onSuccess={handlePaymentSuccess}
-        episodeId={episodeId}
-        episodeTitle={`${t("viewer.episodePrefix")} ${Number(episodeId) + 1}${t("viewer.episodeSuffix")} (${t("viewer.preview")})`}
-        priceKtn={3}
+        episodeId={paymentEpisode?.id ?? episodeId}
+        episodeTitle={
+          paymentEpisode?.title ??
+          `${t("viewer.episodePrefix")} ${Number(episodeId) + 1}${t("viewer.episodeSuffix")} (${t("viewer.preview")})`
+        }
+        priceKtn={paymentEpisode?.priceKtn ?? 3}
       />
     </main>
   );
