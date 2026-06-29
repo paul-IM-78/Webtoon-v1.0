@@ -1,0 +1,109 @@
+@import "tailwindcss";
+
+/* ─── K-TOON Design System (Tailwind v4 CSS Theme) ─── */
+@theme inline {
+  /* Brand Colors */
+  --color-primary: #8B5CF6;
+  --color-primary-light: #A78BFA;
+  --color-primary-dark: #7C3AED;
+  --color-secondary: #14F195;
+  --color-secondary-dark: #0ED47F;
+
+  /* Surfaces */
+  --color-background: #0F172A;
+  --color-surface: #1E293B;
+  --color-surface-light: #334155;
+
+  /* Text */
+  --color-foreground: #F8FAFC;
+  --color-muted: #94A3B8;
+
+  /* Semantic */
+  --color-danger: #EF4444;
+  --color-warning: #F59E0B;
+  --color-success: #14F195;
+
+  /* Fonts */
+  --font-sans: 'Inter', 'Pretendard', system-ui, -apple-system, sans-serif;
+}
+
+
+/* ─── Base Styles ─── */
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+}
+
+/* ─── Scrollbar Styling ─── */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-surface);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-surface-light);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-primary);
+}
+
+/* ─── Utility: Hide scrollbar but allow scroll ─── */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* ─── Neon glow effects ─── */
+.glow-secondary {
+  box-shadow:
+    0 0 15px rgba(20, 241, 149, 0.15),
+    0 0 45px rgba(20, 241, 149, 0.05);
+}
+
+.glow-primary {
+  box-shadow:
+    0 0 15px rgba(139, 92, 246, 0.2),
+    0 0 45px rgba(139, 92, 246, 0.05);
+}
+
+/* ─── Animations ─── */
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+@keyframes pulse-glow {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 1; }
+}
+
+@keyframes slide-in {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.animate-shimmer {
+  background: linear-gradient(90deg, transparent 0%, rgba(139, 92, 246, 0.08) 50%, transparent 100%);
+  background-size: 200% 100%;
+  animation: shimmer 3s ease-in-out infinite;
+}
+
+.animate-float {
+  animation: float 4s ease-in-out infinite;
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 2s ease-in-out infinite;
+}

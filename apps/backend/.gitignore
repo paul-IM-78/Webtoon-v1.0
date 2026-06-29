@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+# Build
+dist/
+# Environment
+.env
+.dev.vars
+# Prisma
+generated/
+# IDE
+.idea/
+.vscode/
+# OS
+.DS_Store
+# Logs
+*.log
+logs/
+pids/
+# PM2
+.pm2/
+# Wrangler
+.wrangler/

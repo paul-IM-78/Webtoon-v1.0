@@ -1,0 +1,113 @@
+openapi: 3.0.0
+info:
+  title: Scorecard Diagnosis API Specification
+  version: v1.0.0
+  description: |
+    사용자 입력 데이터를 기반으로 구조적 결함 진단 점수를 산출하는 핵심 엔드포인트입니다.
+    이 스펙은 모든 마케팅 콘텐츠 및 서비스 흐름의 근간이 되므로, 엄격한 검증(Validation)과 예외 처리가 필수입니다.
+
+servers:
+  - url: https://api.centro.co.kr/v1
+    description: Production Server URL
+
+paths:
+  /scorecard:
+    post:
+      summary: Calculate diagnosis score based on user inputs
+      operationId: calculateScorecard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DiagnosisInput'
+            example:
+              user_id: "user-abc12345"
+              diagnosis_date: "2026-05-14T10:00:00Z"
+              input_data:
+                process_efficiency: 0.6
+                context_switching_cost: 8.5
+                teamwork_score: 7
+      responses:
+        '200':
+          description: Scorecard successfully generated and returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiagnosisOutput'
+              example:
+                score_value: 85
+                diagnosis_message: "당신의 문제는 노력이 아닙니다. 시스템 구조적 결함이 원인입니다."
+                loss_hours: 12.5 # X 손실액 (Float)
+        '400':
+          description: Bad Request - Validation failed (Missing required field or invalid data type).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: "Validation Failed. Missing 'user_id' and 'input_data.process_efficiency' are mandatory."
+        '401':
+          description: Unauthorized - Authentication token is missing or invalid.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: "Authentication required. Please provide a valid Bearer Token."
+        '500':
+          description: Internal Server Error - An unexpected server failure occurred.
+
+components:
+  schemas:
+    DiagnosisInput:
+      type: object
+      required:
+        - user_id
+        - diagnosis_date
+        - input_data
+      properties:
+        user_id:
+          type: string
+          description: Unique ID of the user (e.g., UUID or internal account ID). [근거: 현빈]
+        diagnosis_date:
+          type: string
+          format: date-time
+          description: Timestamp when the diagnosis was performed (ISO 8601 format). [근거: 현빈]
+        input_data:
+          type: object
+          description: Key metrics used for scoring. Must contain at least 'process_efficiency' and 'context_switching_cost'.
+          required:
+            - process_efficiency
+            - context_switching_cost
+          properties:
+            # 추가적인 입력 지표들을 여기에 정의합니다. (예시)
+            process_efficiency:
+              type: number
+              description: 프로세스 효율성 점수 (0.0 ~ 1.0). [근거: Developer 개인 메모리]
+            context_switching_cost:
+              type: number
+              description: 컨텍스트 스위칭으로 인한 비용 시간(Hours). [근거: CEO 지시사항]
+            teamwork_score:
+              type: integer
+              description: 팀워크 관련 정량적 점수 (1~10).
+
+    DiagnosisOutput:
+      type: object
+      properties:
+        score_value:
+          type: number
+          format: float
+          description: 최종 진단 점수 (0.0 ~ 100.0). [근거: 현빈]
+        diagnosis_message:
+          type: string
+          description: 사용자의 상태에 맞는 핵심 메시지 (예: "당신의 문제는 노력이 아닙니다..."). [근거: Developer 개인 메모리, Business Agent - User Journey Map]
+        loss_hours:
+          type: number
+          format: float
+          nullable: true
+          description: 구조적 결함으로 인해 유발된 추정 기회비용 (시간 단위).

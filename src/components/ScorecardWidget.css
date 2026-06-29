@@ -1,0 +1,137 @@
+/* 🎨 CSS 파일: Designer 사양서 기반 스타일링 */
+
+.widget-container {
+    position: relative;
+    padding: 40px;
+    border-radius: 12px;
+    box-shadow: 0 15px 30px rgba(0, 0, 0, 0.3);
+    transition: all 0.5s ease-in-out;
+    text-align: center;
+}
+
+/* RED ALERT MODE (Chaos Red Mode) */
+.widget-container.red-mode {
+    background: linear-gradient(145deg, #fee2e2, #fef2f2); /* 매우 옅은 빨간 배경 */
+    border: 3px solid #FF6B6B;
+}
+
+/* Global Alert Overlay (Noise Grain 시뮬레이션) */
+.overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1; /* 본체 위에 오버레이 */
+    pointer-events: none; /* 클릭 이벤트 방해 안 함 */
+}
+
+/* Core Content */
+.widget-core {
+    position: relative;
+    z-index: 2; /* 노이즈 위젯보다 위에 위치 */
+    color: #333;
+}
+
+h2 {
+    color: #FF6B6B;
+    margin-bottom: 10px;
+}
+
+/* Score Display */
+.score-display h1 {
+    font-size: 5rem;
+    color: #CC0000; /* 강렬한 Red Color */
+    transition: transform 0.2s, opacity 0.3s;
+    margin: 10px 0;
+}
+
+/* Glitch Animation (Developer 개인 메모리에서 자주 쓰이는 효과) */
+.glitch {
+    animation: glitch-effect 0.5s infinite alternate;
+}
+
+@keyframes glitch-effect {
+    0% { transform: translate(0); }
+    20% { transform: translate(-3px, -2px); opacity: 0.9; }
+    40% { transform: translate(3px, 1px); opacity: 0.85; }
+    60% { transform: translate(-2px, 3px); opacity: 0.7; }
+    100% { transform: translate(0); }
+}
+
+/* Alert Message */
+.alert-message {
+    margin: 20px 0;
+    padding: 15px;
+    background-color: rgba(255, 107, 107, 0.1); /* 경고 박스 느낌 */
+    border-left: 4px solid #FF6B6B;
+    font-weight: bold;
+}
+
+/* Loss Display (가장 중요한 판매 포인트) */
+.loss-display {
+    margin: 30px 0;
+    padding: 20px;
+    background-color: #fef2f2;
+    border: 1px dashed #FF6B6B;
+}
+
+.loss-display h3 {
+    font-size: 1.1em;
+    color: #555;
+    margin-bottom: 5px;
+}
+
+.hours {
+    font-size: 4rem;
+    color: #CC0000; /* 손실 시간 강조 */
+    display: block;
+    line-height: 1;
+}
+
+
+/* CTA Button (Final Goal) */
+.cta-btn {
+    margin-top: 30px;
+    padding: 15px 40px;
+    font-size: 1.2em;
+    cursor: pointer;
+    border: none;
+    border-radius: 8px;
+    background-color: #FF6B6B; /* Red Alert Color */
+    color: white;
+    transition: background-color 0.3s, transform 0.2s;
+}
+
+/* State 별 버튼 활성화/비활성화 */
+.cta-btn[disabled] {
+    background-color: #ccc;
+    cursor: not-allowed;
+}
+.cta-btn:not([disabled]):hover {
+    background-color: #e65a5a;
+    transform: translateY(-2px);
+}
+
+/* Scaffold Viewport */
+.video-viewport {
+    position: relative;
+    width: 100%;
+    max-width: 900px;
+    height: 450px; /* 가상의 비디오 플레이어 비율 유지 */
+    background-color: #0a0a0a;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.visual-background {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    transition: background-color 1s ease-in-out;
+    opacity: 0.7;
+}
+
+/* State별 배경 색상 */
+.alert-bg {
+    background-color: #3a1f1e; /* 어둡고 불안정한 느낌의 배경 */
+}

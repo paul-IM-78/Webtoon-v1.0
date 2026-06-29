@@ -1,0 +1,38 @@
+{
+  "name": "ktoon-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "K-TOON Platform Monorepo",
+  "scripts": {
+    "dev": "concurrently -n \"frontend,backend\" -c \"cyan,magenta\" \"npm run dev -w apps/frontend\" \"npm run start:dev -w apps/backend\"",
+    "build": "npm run build --workspaces",
+    "lint": "npm run lint --workspaces",
+    "db:generate": "prisma generate",
+    "db:migrate:dev": "prisma migrate dev",
+    "db:migrate:deploy": "prisma migrate deploy",
+    "db:migrate:status": "prisma migrate status",
+    "db:seed": "prisma db seed",
+    "db:prepare:local": "tsx scripts/local-db-prepare.ts",
+    "test:permissions": "npm test -w apps/backend -- --runTestsByPath test/controller-permissions.spec.ts",
+    "test:role-pages": "tsx scripts/role-page-smoke-test.ts",
+    "test:role-pages:ci": "tsx scripts/role-page-smoke-ci.ts",
+    "verify:local:preflight": "tsx scripts/local-integration-check.ts",
+    "verify:local": "tsx scripts/local-integration-check.ts --smoke",
+    "solana:devnet:rehearsal": "tsx scripts/solana-devnet-rehearsal.ts",
+    "solana:devnet:prepare": "tsx scripts/solana-devnet-prepare.ts",
+    "stripe:webhook:rehearsal": "tsx scripts/stripe-webhook-rehearsal.ts",
+    "install:all": "npm install"
+  },
+  "workspaces": [
+    "apps/*"
+  ],
+  "devDependencies": {
+    "@prisma/adapter-pg": "^7.7.0",
+    "@prisma/client": "^7.7.0",
+    "@types/pg": "^8.15.6",
+    "concurrently": "^9.1.2",
+    "pg": "^8.20.0",
+    "prisma": "^7.7.0",
+    "tsx": "^4.20.6"
+  }
+}

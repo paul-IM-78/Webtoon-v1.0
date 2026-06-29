@@ -1,0 +1,690 @@
+// ============================================================================
+// K-TOON Platform — Prisma Schema (Phase 0)
+// Global Webtoon/Entertainment Platform with Solana Token Economy
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// Enums
+// ────────────────────────────────────────────────────────────────────────────
+
+/// 유저 역할 (다중 권한 확장 대비 — 초기는 단일 역할)
+enum Role {
+  USER           // 일반 독자
+  ARTIST         // 웹툰 작가
+  AGENCY_ADMIN   // 소속사 관리자
+  SUPER_ADMIN    // 최고 관리자
+}
+
+/// 지원 언어 (글로벌 4개 시장)
+enum Language {
+  KO   // 한국어
+  EN   // English
+  PT   // Português (Brasil)
+  JA   // 日本語
+}
+
+/// 결제 수단 (하이브리드)
+enum PaymentMethod {
+  CASH   // 은행 이체 / PIX (브라질)
+  CARD   // 신용/체크카드
+  KTN    // K-TOON 토큰 (솔라나)
+}
+
+/// 결제 상태
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+/// 작품 연재 상태
+enum SeriesStatus {
+  DRAFT
+  ONGOING
+  COMPLETED
+  HIATUS
+}
+
+/// 에피소드 열람 유형
+enum EpisodeAccessType {
+  FREE
+  PAID
+}
+
+/// KTN 거래 유형 (온체인/오프체인 겸용)
+enum KtnTransactionType {
+  REFUND
+  DEPOSIT       // 외부 → 플랫폼 오프체인 잔액
+  WITHDRAWAL    // 오프체인 잔액 → 외부 지갑
+  PURCHASE      // 에피소드 구매
+  SETTLEMENT    // 작가/소속사 정산
+  REWARD        // 보상 지급
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// 1. 회원 / 권한
+// ────────────────────────────────────────────────────────────────────────────
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  passwordHash    String?
+  nickname        String    @unique
+  role            Role      @default(USER)
+  preferredLang   Language  @default(KO)
+  avatarUrl       String?
+
+  // ── Web3 지갑 ──
+  walletAddress   String?   @unique   /// 솔라나 지갑 공개키
+  ktnBalance      Decimal   @default(0) @db.Decimal(20, 8)   /// 오프체인 KTN 잔액
+
+  // ── OAuth 프로바이더 (확장 대비) ──
+  oauthProvider   String?
+  oauthId         String?
+
+  // ── 관계 ──
+  artistProfile   ArtistProfile?
+  agencyAdmins    AgencyAdmin[]
+  payments        Payment[]
+  ktnTransactions KtnTransaction[]
+  readHistory     ReadHistory[]
+  favorites       Favorite[]
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([email])
+  @@index([walletAddress])
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// 2. 소속사 / 그룹 / 아티스트 (관계형 정산 구조)
+// ────────────────────────────────────────────────────────────────────────────
+
+/// 소속사 (Agency): 여러 ArtistGroup을 관리
+model WalletAuthNonce {
+  id              String    @id @default(cuid())
+  walletAddress   String
+  nonce           String    @unique
+  message         String
+  expiresAt       DateTime
+  consumedAt      DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([walletAddress])
+  @@index([expiresAt])
+}
+
+model Agency {
+  id              String    @id @default(cuid())
+  name            String    @unique
+  businessNumber  String?   @unique   /// 사업자등록번호
+
+  // ── Web3 지갑 ──
+  walletAddress   String?   @unique
+  ktnBalance      Decimal   @default(0) @db.Decimal(20, 8)
+
+  // ── 정산 비율 (소속사 몫, 0–10000 basis points → 0.00%–100.00%) ──
+  agencyShareBps  Int       @default(3000)   /// 기본 30%
+
+  // ── 관계 ──
+  artistGroups    ArtistGroup[]
+  agencyAdmins     AgencyAdmin[]
+  settlements     Settlement[]
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+/// 아티스트 그룹 (예: 유리상자, 만화팀 A 등)
+model AgencyAdmin {
+  id              String    @id @default(cuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  agencyId        String
+  agency          Agency    @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([userId, agencyId])
+  @@index([userId])
+  @@index([agencyId])
+}
+
+model ArtistGroup {
+  id              String    @id @default(cuid())
+  name            String
+
+  agencyId        String?
+  agency          Agency?    @relation(fields: [agencyId], references: [id])
+
+  // ── 관계 ──
+  members         ArtistProfile[]
+  series          Series[]
+  shareRules      GroupShareRule[]
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([agencyId])
+}
+
+/// 그룹 내 개별 작가 정산 비율 규칙
+model GroupShareRule {
+  id              String    @id @default(cuid())
+  groupId         String
+  group           ArtistGroup @relation(fields: [groupId], references: [id])
+
+  artistProfileId String
+  artistProfile   ArtistProfile @relation(fields: [artistProfileId], references: [id])
+
+  /// 그룹 수익 중 해당 작가의 몫 (basis points)
+  shareBps        Int       @default(5000)   /// 기본 50%
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([groupId, artistProfileId])
+}
+
+/// 작가 프로필 (User 1:1 확장)
+model ArtistProfile {
+  id              String    @id @default(cuid())
+  userId          String    @unique
+  user            User      @relation(fields: [userId], references: [id])
+
+  penName         String
+  bio             String?
+
+  // ── 소속 그룹 (다중 그룹 가능) ──
+  groups          ArtistGroup[]
+  shareRules      GroupShareRule[]
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// 3. 콘텐츠 (작품 & 에피소드)
+// ────────────────────────────────────────────────────────────────────────────
+
+model Series {
+  id              String       @id @default(cuid())
+  title           String
+  description     String?
+  coverImageUrl   String?
+  status          SeriesStatus @default(DRAFT)
+
+  // ── 원본 언어 & 번역 메타 ──
+  originalLang    Language     @default(KO)
+
+  // ── 작가 그룹 귀속 ──
+  artistGroupId   String
+  artistGroup     ArtistGroup  @relation(fields: [artistGroupId], references: [id])
+
+  // ── 관계 ──
+  episodes        Episode[]
+  genres          Genre[]
+  favorites       Favorite[]
+
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@index([artistGroupId])
+  @@index([status])
+}
+
+model Episode {
+  id              String         @id @default(cuid())
+  seriesId        String
+  series          Series         @relation(fields: [seriesId], references: [id])
+
+  episodeNumber   Int
+  title           String
+  accessType      EpisodeAccessType @default(FREE)
+
+  // ── 가격 (법정화폐 기준 + KTN 환산용) ──
+  priceFiat       Decimal?       @db.Decimal(10, 2)   /// USD 기준 가격
+  priceKtn        Decimal?       @db.Decimal(20, 8)   /// KTN 기준 가격 (환율 스냅샷)
+
+  // ── 분할 이미지 저장 경로 (S3 prefix) ──
+  /// 이미지 URL 목록이 없을 때만 사용하는 개발용 fallback prefix입니다.
+  imagePrefix     String?
+
+  // ── 관계 ──
+  images          EpisodeImage[]
+  payments        Payment[]
+  readHistory     ReadHistory[]
+
+  publishedAt     DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@unique([seriesId, episodeNumber])
+  @@index([seriesId])
+}
+
+model EpisodeImage {
+  id              String    @id @default(cuid())
+  episodeId       String
+  episode         Episode   @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+
+  /// 실제 렌더링에 사용할 절대 URL입니다. S3/CloudFront 도입 후 CloudFront URL을 저장합니다.
+  url             String
+  /// S3 object key 등 원본 저장소 경로입니다. 외부 URL만 있는 개발 데이터에서는 null일 수 있습니다.
+  storageKey      String?
+  sortOrder       Int
+  width           Int?
+  height          Int?
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([episodeId, sortOrder])
+  @@index([episodeId])
+}
+
+model Genre {
+  id              String    @id @default(cuid())
+  name            String    @unique
+  series          Series[]
+}
+
+model Favorite {
+  id              String    @id @default(cuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  seriesId        String
+  series          Series    @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+
+  createdAt       DateTime  @default(now())
+
+  @@unique([userId, seriesId])
+  @@index([userId])
+  @@index([seriesId])
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// 4. 결제 (하이브리드: 법정화폐 + KTN)
+// ────────────────────────────────────────────────────────────────────────────
+
+model Payment {
+  id              String        @id @default(cuid())
+  userId          String
+  user            User          @relation(fields: [userId], references: [id])
+
+  episodeId       String
+  episode         Episode       @relation(fields: [episodeId], references: [id])
+
+  // ── 결제 메타 ──
+  method          PaymentMethod
+  status          PaymentStatus @default(PENDING)
+
+  /// 실제 청구 금액 (법정화폐일 경우 USD, KTN이면 토큰 수량)
+  amount          Decimal       @db.Decimal(20, 8)
+
+  /// 결제 시점의 KTN↔USD 환율 스냅샷 (추후 정산 시 기준)
+  ktnExchangeRate Decimal?      @db.Decimal(20, 8)
+
+  /// 외부 결제 게이트웨이 트랜잭션 ID (Stripe, PIX 등)
+  externalTxId    String?
+
+  /// 솔라나 온체인 트랜잭션 시그니처 (KTN 결제 시)
+  solanaTxSig     String?
+
+  // ── 브라질 PIX 전용 필드 ──
+  refundExternalTxId String?
+  refundReason   String?
+  refundedAt     DateTime?
+
+  pixKey          String?
+  pixEndToEndId   String?
+
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([userId])
+  @@index([episodeId])
+  @@index([status])
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// 5. KTN 토큰 거래 내역 (오프체인 원장)
+// ────────────────────────────────────────────────────────────────────────────
+
+model KtnTransaction {
+  id              String             @id @default(cuid())
+  userId          String
+  user            User               @relation(fields: [userId], references: [id])
+
+  type            KtnTransactionType
+  amount          Decimal            @db.Decimal(20, 8)
+
+  /// 거래 전후 잔액 (감사 추적)
+  balanceBefore   Decimal            @db.Decimal(20, 8)
+  balanceAfter    Decimal            @db.Decimal(20, 8)
+
+  /// 관련 솔라나 트랜잭션 시그니처
+  solanaTxSig     String?
+  /// 관련 Payment ID
+  paymentId       String?
+
+  memo            String?
+
+  createdAt       DateTime           @default(now())
+
+  @@index([userId])
+  @@index([type])
+  @@index([createdAt])
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// 6. 정산 (작가/소속사 수익 분배)
+// ────────────────────────────────────────────────────────────────────────────
+
+model Settlement {
+  id              String    @id @default(cuid())
+
+  /// 정산 대상 소속사
+  agencyId        String?
+  agency          Agency?   @relation(fields: [agencyId], references: [id])
+
+  /// 정산 기간
+  periodStart     DateTime
+  periodEnd       DateTime
+
+  /// 총 매출 (USD 환산)
+  totalRevenue    Decimal   @db.Decimal(20, 8)
+  /// 플랫폼 수수료
+  platformFee     Decimal   @db.Decimal(20, 8)
+  /// 소속사 몫
+  agencyPayout    Decimal   @db.Decimal(20, 8)
+  /// 작가(그룹) 몫 합계
+  artistPayout    Decimal   @db.Decimal(20, 8)
+
+  /// KTN 자동 전송 트랜잭션 시그니처
+  solanaTxSig     String?
+  payouts         SettlementPayout[]
+  status          SettlementStatus @default(PENDING)
+  requestedBy     String?
+  approvedBy      String?
+  approvedAt      DateTime?
+  rejectedBy      String?
+  rejectedAt      DateTime?
+  rejectionReason String?
+  failureReason   String?
+
+  settledAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([agencyId])
+  @@index([periodStart, periodEnd])
+  @@index([status])
+}
+
+enum SettlementStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXECUTING
+  SETTLED
+  FAILED
+}
+
+model SettlementPayout {
+  id              String              @id @default(cuid())
+  settlementId    String
+  settlement      Settlement          @relation(fields: [settlementId], references: [id], onDelete: Cascade)
+
+  recipientType   SettlementRecipientType
+  agencyId        String?
+  artistProfileId String?
+  userId          String?
+  walletAddress   String
+
+  shareBps        Int?
+  amountUsd       Decimal             @db.Decimal(20, 8)
+  amountKtn       Decimal?            @db.Decimal(20, 8)
+  solanaTxSig     String?
+  status          SettlementPayoutStatus @default(PENDING)
+  failureReason   String?
+  paidAt          DateTime?
+
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  @@index([settlementId])
+  @@index([recipientType])
+  @@index([status])
+}
+
+enum SettlementRecipientType {
+  AGENCY
+  ARTIST
+}
+
+enum SettlementPayoutStatus {
+  PENDING
+  PAID
+  FAILED
+}
+
+enum OpsAlertSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum OpsAlertStatus {
+  OPEN
+  ACKNOWLEDGED
+  IN_PROGRESS
+  RESOLVED
+  DISMISSED
+}
+
+model OpsAlert {
+  id             String           @id @default(cuid())
+  source         String
+  refId          String?
+  title          String
+  severity       OpsAlertSeverity @default(HIGH)
+  status         OpsAlertStatus   @default(OPEN)
+  assignee       String?
+  notes          String?
+  details        Json?
+  acknowledgedBy String?
+  acknowledgedAt DateTime?
+  resolvedBy     String?
+  resolvedAt     DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@unique([source, refId])
+  @@index([source])
+  @@index([status])
+  @@index([severity])
+  @@index([updatedAt])
+}
+
+model WatchdogRun {
+  id          String   @id @default(cuid())
+  type        String
+  status      String
+  startedAt   DateTime
+  finishedAt  DateTime
+  durationMs  Int
+  summary     Json
+  error       String?
+  triggeredBy String?
+  createdAt   DateTime @default(now())
+
+  @@index([finishedAt])
+  @@index([status])
+}
+
+model OpsAuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actorEmail String?
+  action     String
+  targetType String
+  targetId   String
+  before     Json?
+  after      Json?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([targetType, targetId])
+  @@index([actorId])
+  @@index([createdAt])
+}
+
+model OpsSetting {
+  key       String   @id
+  value     Json
+  updatedBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// 7. 열람 기록 (독자 ↔ 에피소드)
+// ────────────────────────────────────────────────────────────────────────────
+
+model ReadHistory {
+  id              String    @id @default(cuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id])
+
+  episodeId       String
+  episode         Episode   @relation(fields: [episodeId], references: [id])
+
+  /// 마지막 읽은 스크롤 위치 (퍼센트)
+  scrollPosition  Float     @default(0)
+
+  readAt          DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([userId, episodeId])
+  @@index([userId])
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// 8. KTN 환율 스냅샷 (정산/결제 시 기준 환율 기록)
+// ────────────────────────────────────────────────────────────────────────────
+
+model KtnExchangeRate {
+  id              String    @id @default(cuid())
+
+  /// 1 KTN = ? USD
+  rateUsd         Decimal   @db.Decimal(20, 8)
+  /// 1 KTN = ? BRL (브라질 헤알)
+  rateBrl         Decimal?  @db.Decimal(20, 8)
+  /// 1 KTN = ? JPY
+  rateJpy         Decimal?  @db.Decimal(20, 8)
+  /// 1 KTN = ? KRW
+  rateKrw         Decimal?  @db.Decimal(20, 8)
+
+  /// 스냅샷 출처 (예: coingecko, jupiter)
+  source          String
+
+  capturedAt      DateTime  @default(now())
+
+  @@index([capturedAt])
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// 9. Web3 Transaction Management (Core Lifecycle)
+// ────────────────────────────────────────────────────────────────────────────
+
+/// All possible states in the transaction lifecycle
+enum TransactionStatus {
+  PENDING
+  PROCESSING
+  SUCCESS
+  FAILED
+  RETRYING
+}
+
+/// Transaction types supported by the system
+enum TransactionType {
+  NFT_MINT
+  TOKEN_TRANSFER
+  GENERIC
+}
+
+/// Core transaction record tracking the full lifecycle of an on-chain operation
+model Transaction {
+  /// UUID v4 primary key — generated at application layer for idempotency
+  id String @id @default(uuid()) @db.Uuid
+
+  /// Classification of the transaction purpose
+  type TransactionType @default(NFT_MINT)
+
+  /// Current state in the lifecycle state machine
+  status TransactionStatus @default(PENDING)
+
+  /// Solana wallet address that initiated this transaction (base58)
+  walletAddress String @map("wallet_address") @db.VarChar(64)
+
+  /// Optional metadata payload (e.g., NFT metadata URI, mint address)
+  payload Json? @default("{}")
+
+  /// On-chain transaction hash (set only after successful broadcast)
+  txHash String? @map("tx_hash") @db.VarChar(128)
+
+  /// Whether the transaction has been verified on-chain
+  onchainVerified Boolean @default(false) @map("onchain_verified")
+
+  /// Solana block slot where the transaction was confirmed
+  blockSlot BigInt? @map("block_slot")
+
+  /// Timestamp when on-chain confirmation was verified
+  confirmedAt DateTime? @map("confirmed_at") @db.Timestamptz(3)
+
+  /// Current number of retry attempts that have been executed
+  retryCount Int @default(0) @map("retry_count")
+
+  /// Maximum retries allowed before marking as FAILED
+  maxRetries Int @default(5) @map("max_retries")
+
+  /// Last error message (for debugging and monitoring)
+  lastError String? @map("last_error") @db.Text
+
+  /// Idempotency key — prevents duplicate transaction creation
+  idempotencyKey String? @unique @map("idempotency_key") @db.VarChar(128)
+
+  /// Timestamps
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  // -------------------------------------------------------------------------
+  // Indexes for query performance
+  // -------------------------------------------------------------------------
+
+  /// Watchdog query: find stale PROCESSING transactions
+  @@index([status, updatedAt], name: "idx_status_updated_at")
+
+  /// Wallet history lookups
+  @@index([walletAddress, createdAt], name: "idx_wallet_created_at")
+
+  /// Transaction hash lookups for on-chain verification
+  @@index([txHash], name: "idx_tx_hash")
+
+  @@map("transactions")
+}

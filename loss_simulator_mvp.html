@@ -1,0 +1,147 @@
+`
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>연간 손실액 시뮬레이터 (MVP)</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7fa; padding: 20px; }
+        .container { max-width: 800px; margin: 0 auto; background: #ffffff; padding: 30px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1); }
+        h2 { color: #c93d2a; border-bottom: 2px solid #eee; padding-bottom: 10px; margin-bottom: 20px; }
+        .input-group { margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; }
+        label { font-weight: bold; color: #333; min-width: 150px; }
+        input[type="number"] { padding: 10px; border: 1px solid #ddd; border-radius: 5px; width: 200px; transition: border-color 0.3s; }
+        input[type="number"]:focus { border-color: #c93d2a; outline: none; box-shadow: 0 0 5px rgba(201, 61, 42, 0.2); }
+        button { padding: 12px 25px; background-color: #c93d2a; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; transition: background-color 0.3s, transform 0.1s; }
+        button:hover { background-color: #a82c20; transform: translateY(-1px); }
+        #result-area { margin-top: 30px; padding: 25px; border-radius: 8px; transition: all 0.5s ease-in-out; display: none; }
+        .red-zone { background-color: #ffe6e4; border: 2px solid #c93d2a; color: #c93d2a; padding: 15px; font-size: 1.2em; text-align: center; }
+        .red-zone h3 { margin-top: 0; }
+        .loss-amount { font-size: 2.5em; font-weight: bold; color: #c93d2a; display: block; margin: 10px 0; }
+        .disclaimer { margin-top: 40px; padding: 15px; background-color: #f9f9f9; border-left: 5px solid #ccc; font-size: 0.9em; color: #666; }
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🚨 [연간 손실액 시뮬레이터] - 구조적 결함 진단 (MVP)</h2>
+    <p>귀하의 현재 시스템 운영 방식이 방치될 경우, 발생하는 잠재적인 재무 리스크를 정량적으로 확인해보세요. 이 비용은 노력이 아닌 '시스템 구조'의 문제입니다.</p>
+
+    <!-- 입력 폼 -->
+    <div class="input-group">
+        <label for="nonCompliancePeriod">미준수 기간 (개월):</label>
+        <input type="number" id="nonCompliancePeriod" value="6" min="1" step="1">
+    </div>
+
+    <div class="input-group">
+        <label for="employeeCount">직원 수 (명):</label>
+        <input type="number" id="employeeCount" value="20" min="1" step="1">
+    </div>
+
+    <button onclick="simulateLoss()">손실액 시뮬레이션 실행</button>
+
+    <!-- 결과 영역 -->
+    <div id="result-area">
+        <!-- 결과가 여기에 동적으로 삽입됩니다. -->
+    </div>
+</div>
+
+<div class="disclaimer">
+    ⚠️ **주의사항**: 이 시뮬레이터는 잠재적 리스크를 추정하는 도구이며, 실제 법률/재무 컨설팅을 대체할 수 없습니다. 모든 계산은 '시스템적 비효율'에 기반합니다.
+</div>
+
+<script>
+    /**
+     * Mock API 호출 함수: 백엔드 API 연동을 시뮬레이션합니다.
+     * @param {object} inputs - 사용자가 입력한 값들 (nonCompliancePeriod, employeeCount)
+     * @returns {Promise<{lossAmount: number, message: string}>} 가짜 응답 데이터
+     */
+    async function mockApiCall(inputs) {
+        // API 호출 지연 시뮬레이션 (UX 개선 목적)
+        await new Promise(resolve => setTimeout(resolve, 1500));
+
+        const period = parseFloat(inputs.nonCompliancePeriod);
+        const employees = parseInt(inputs.employeeCount);
+
+        if (isNaN(period) || isNaN(employees) || period <= 0 || employees <= 0) {
+            return { lossAmount: 0, message: "유효하지 않은 값을 입력했습니다. 최소값 1 이상을 넣어주세요." };
+        }
+
+        // 핵심 손실 로직 시뮬레이션: (기간 * 직원 수 * 기본 리스크 계수) + 고정 비용
+        const baseLossFactor = 1500; // 단위당 리스크 가중치 (임의 설정)
+        let calculatedLoss = Math.floor(period * employees * baseLossFactor);
+
+        // 추가 구조적 결함 요소 반영 (가산점 부여)
+        calculatedLoss += 300000; 
+
+        const message = `총 ${employees}명의 직원들이 ${period}개월 동안 시스템 구조의 비효율성을 경험할 경우 발생하는 누적 손실액입니다.`;
+        
+        return {
+            lossAmount: calculatedLoss,
+            message: message
+        };
+    }
+
+    /**
+     * 메인 시뮬레이션 실행 함수
+     */
+    async function simulateLoss() {
+        const period = document.getElementById('nonCompliancePeriod').value;
+        const employees = document.getElementById('employeeCount').value;
+        const resultArea = document.getElementById('result-area');
+
+        if (!period || !employees) {
+            alert("모든 필드를 채워주세요.");
+            return;
+        }
+
+        // 로딩 상태 표시
+        resultArea.style.display = 'block';
+        resultArea.className = ''; // 클래스 초기화
+        resultArea.innerHTML = `<h3>⚙️ 시스템 진단 중... 데이터를 분석하고 있습니다.</h3><p>잠시만 기다려 주세요.</p>`;
+
+        // API 호출 및 결과 받기 (Mock)
+        const inputs = { nonCompliancePeriod: period, employeeCount: employees };
+        const result = await mockApiCall(inputs);
+        
+        // 결과 처리
+        resultArea.innerHTML = ''; // 이전 내용 삭제
+
+        if (result.lossAmount === 0 && result.message.includes("유효하지")) {
+             resultArea.className = 'red-zone';
+             resultArea.innerHTML = `<h3>❌ 오류 발생</h3><p>${result.message}</p>`;
+             return;
+        }
+
+
+        // 핵심 비즈니스 로직: 리스크 판단 및 메시지 구성
+        const thresholdLoss = 5000000; // 5백만원이 기준 경고선이라고 가정
+        let isCritical = result.lossAmount > thresholdLoss;
+
+        if (isCritical) {
+            // 위험 레벨 경고 (Red Zone)
+            resultArea.className = 'red-zone';
+            resultArea.innerHTML = `
+                <h3>🚨 [경고] 즉각적인 구조적 개선이 필요합니다.</h3>
+                <p>당신의 문제는 개인의 노력이 아닙니다. ${Math.round(result.lossAmount / 1000)}만원 규모의 **시스템 구조적 결함**이 원인입니다.</p>
+                <span class="loss-amount">$${result.lossAmount.toLocaleString()}</span>
+                <p>${result.message}</p>
+            `;
+        } else {
+             // 일반 경고 (Yellow/Blue Zone - Here we use a general warning)
+            resultArea.className = 'red-zone'; // 일관성을 위해 빨간색 유지
+            resultArea.innerHTML = `
+                <h3>⚠️ 잠재적 리스크 감지</h3>
+                <p>현재 구조로 지속될 경우, ${Math.round(result.lossAmount / 1000)}만원 규모의 **기회비용**을 유발할 수 있습니다.</p>
+                <span class="loss-amount">$${result.lossAmount.toLocaleString()}</span>
+                <p>${result.message}</p>
+            `;
+        }
+    }
+</script>
+
+</body>
+</html>
+`

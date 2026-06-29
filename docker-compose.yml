@@ -1,0 +1,42 @@
+# =============================================================================
+# K-TOON Local Development Docker Compose
+# PostgreSQL for local backend testing
+# =============================================================================
+# Usage:
+#   docker compose up -d        Start services
+#   docker compose down         Stop services
+#   docker compose down -v      Stop services and remove data volumes
+# =============================================================================
+
+services:
+  # PostgreSQL 16
+  postgres:
+    image: postgres:16-alpine
+    container_name: ktoon-postgres
+    restart: unless-stopped
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    environment:
+      POSTGRES_USER: ktoon_admin
+      POSTGRES_PASSWORD: ktoon_secret
+      POSTGRES_DB: ktoon_dev
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ktoon_admin -d ktoon_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: ktoon-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+
+volumes:
+  pgdata:
+  redisdata:
