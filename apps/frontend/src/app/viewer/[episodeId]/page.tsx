@@ -19,8 +19,8 @@ import {
   Share2,
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
-import PaymentModal from "@/components/PaymentModal";
 import EpisodeComments from "@/components/webtoon/EpisodeComments";
+import EpisodePurchaseSheet from "@/components/webtoon/EpisodePurchaseSheet";
 import { useI18n } from "@/i18n/I18nProvider";
 import { apiUrl } from "@/lib/api";
 import { authHeaders, getAuthSession } from "@/lib/auth";
@@ -735,15 +735,20 @@ export default function WebtoonViewerPage() {
 
   const handlePaymentSuccess = () => {
     const targetEpisode = paymentEpisode;
+    setPurchasedEpisodeIds((current) => new Set([...current, targetEpisode?.id ?? episodeId]));
+    setEpisodes((current) =>
+      current.map((episode) =>
+        episode.id === (targetEpisode?.id ?? episodeId)
+          ? { ...episode, purchased: true, isPurchased: true }
+          : episode,
+      ),
+    );
+    setIsPaymentOpen(false);
+    setPaymentEpisode(null);
+
     if (targetEpisode) {
       router.push(viewerHref(targetEpisode, seriesId));
-      setPaymentEpisode(null);
-      return;
     }
-
-    setTimeout(() => {
-      router.push(`/viewer/${Number(episodeId) + 1}?seriesId=${seriesId}`);
-    }, 500);
   };
 
   return (
@@ -980,19 +985,28 @@ export default function WebtoonViewerPage() {
         </div>
       </nav>
 
-      <PaymentModal
-        isOpen={isPaymentOpen}
+      <EpisodePurchaseSheet
+        open={isPaymentOpen}
         onClose={() => {
           setIsPaymentOpen(false);
           setPaymentEpisode(null);
         }}
-        onSuccess={handlePaymentSuccess}
-        episodeId={paymentEpisode?.id ?? episodeId}
-        episodeTitle={
-          paymentEpisode?.title ??
-          `${t("viewer.episodePrefix")} ${Number(episodeId) + 1}${t("viewer.episodeSuffix")} (${t("viewer.preview")})`
+        onPurchased={handlePaymentSuccess}
+        onPending={(paymentId) => {
+          setViewerNotice(
+            `${t("payment.pendingTitle")} ${paymentId ? `(${paymentId})` : ""}`,
+          );
+          window.setTimeout(() => setViewerNotice(""), 3200);
+        }}
+        episode={
+          paymentEpisode
+            ? {
+                ...paymentEpisode,
+                seriesId,
+                episodeNumber: getEpisodeNumber(paymentEpisode),
+              }
+            : null
         }
-        priceKtn={paymentEpisode?.priceKtn ?? 3}
       />
     </main>
   );

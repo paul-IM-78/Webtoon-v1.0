@@ -13,7 +13,7 @@ import GlobalNavigationBar from "@/components/GlobalNavigationBar";
 import WebtoonMetaHero from "@/components/webtoon/WebtoonMetaHero";
 import WalletDashboardBar from "@/components/webtoon/WalletDashboardBar";
 import EpisodeList from "@/components/webtoon/EpisodeList";
-import PaymentBottomSheet from "@/components/webtoon/PaymentBottomSheet";
+import EpisodePurchaseSheet from "@/components/webtoon/EpisodePurchaseSheet";
 import SeriesReviews from "@/components/webtoon/SeriesReviews";
 import {
   DEV_FALLBACK_EPISODES,
@@ -133,7 +133,7 @@ export default function WebtoonDetailPage() {
   const { t } = useI18n();
   const seriesId = (params?.id as string) || "1";
 
-  const [ktnBalance, setKtnBalance] = useState(15.0);
+  const [ktnBalance, setKtnBalance] = useState(0);
   const [webtoon, setWebtoon] = useState<WebtoonDetail>(
     DEV_FALLBACK_WEBTOON_DETAIL,
   );
@@ -181,7 +181,11 @@ export default function WebtoonDetailPage() {
   }, [authSession, episodes, localRecentEpisode, seriesId, serverHistory]);
 
   useEffect(() => {
-    const syncSession = () => setAuthSession(getAuthSession());
+    const syncSession = () => {
+      const session = getAuthSession();
+      setAuthSession(session);
+      setKtnBalance(Number(session?.user.ktnBalance ?? 0));
+    };
 
     syncSession();
     window.addEventListener(getAuthChangeEventName(), syncSession);
@@ -330,6 +334,16 @@ export default function WebtoonDetailPage() {
   };
 
   const handlePurchaseClick = (episode: EpisodeItem) => {
+    if (
+      Boolean(episode.purchased || episode.isPurchased) ||
+      purchasedEpisodeIds.has(episode.id)
+    ) {
+      openEpisode(episode, "webtoon.cta.openEpisode", {
+        allowPaidNavigation: true,
+      });
+      return;
+    }
+
     setSelectedEpisode(episode);
     setIsPaymentOpen(true);
   };
@@ -422,10 +436,22 @@ export default function WebtoonDetailPage() {
     }
   };
 
-  const handleConfirmKtn = (episode: EpisodeItem) => {
-    setKtnBalance((prev) => prev - episode.priceKtn);
+  const handleEpisodePurchased = (episodeId: string) => {
+    setPurchasedEpisodeIds((current) => new Set([...current, episodeId]));
+    setEpisodes((current) =>
+      current.map((episode) =>
+        episode.id === episodeId
+          ? { ...episode, purchased: true, isPurchased: true }
+          : episode,
+      ),
+    );
     setIsPaymentOpen(false);
+    const purchasedEpisode =
+      episodes.find((episode) => episode.id === episodeId) ?? selectedEpisode;
     setSelectedEpisode(null);
+    if (purchasedEpisode) {
+      router.push(buildViewerUrl(purchasedEpisode, seriesId));
+    }
   };
 
   return (
@@ -553,12 +579,21 @@ export default function WebtoonDetailPage() {
         onSummaryChange={updateReviewSummary}
       />
 
-      <PaymentBottomSheet
-        episode={selectedEpisode}
-        balance={ktnBalance}
-        isOpen={isPaymentOpen}
-        onClose={() => setIsPaymentOpen(false)}
-        onConfirmKtn={handleConfirmKtn}
+      <EpisodePurchaseSheet
+        episode={
+          selectedEpisode ? { ...selectedEpisode, seriesId } : null
+        }
+        open={isPaymentOpen}
+        onClose={() => {
+          setIsPaymentOpen(false);
+          setSelectedEpisode(null);
+        }}
+        onPurchased={handleEpisodePurchased}
+        onPending={(paymentId) => {
+          setCtaNotice(
+            `${t("payment.pendingTitle")} ${paymentId ? `(${paymentId})` : ""}`,
+          );
+        }}
       />
     </main>
   );
