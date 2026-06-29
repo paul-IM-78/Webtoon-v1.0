@@ -15,6 +15,8 @@ import { SignatureService } from '../src/modules/signature/signature.service.js'
 import { TransactionController } from '../src/modules/transaction/transaction.controller.js';
 import { TransactionManagerService } from '../src/modules/transaction/transaction-manager.service.js';
 import { TransactionProducerService } from '../src/modules/queue/transaction-producer.service.js';
+import { OpsAuditService } from '../src/modules/ops/ops-audit.service.js';
+import { PrismaService } from '../src/modules/prisma/prisma.service.js';
 
 describe('Controller permission matrix', () => {
   let app: INestApplication;
@@ -89,6 +91,16 @@ describe('Controller permission matrix', () => {
           useValue: {
             verify: jest.fn().mockReturnValue(true),
           },
+        },
+        {
+          provide: OpsAuditService,
+          useValue: {
+            record: jest.fn().mockResolvedValue(undefined),
+          },
+        },
+        {
+          provide: PrismaService,
+          useValue: {},
         },
       ],
     }).compile();

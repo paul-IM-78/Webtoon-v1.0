@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   ArtistGroup,
@@ -27,6 +27,23 @@ interface SearchParams {
   page?: number;
   limit?: number;
 }
+
+type RankingType = 'popular' | 'favorite' | 'rating' | 'new' | 'paid';
+type RankingPeriod = 'all';
+
+interface RankingParams {
+  type?: string;
+  period?: string;
+  limit?: number;
+}
+
+const rankingTypes: RankingType[] = [
+  'popular',
+  'favorite',
+  'rating',
+  'new',
+  'paid',
+];
 
 function compactCount(value: bigint | number | null | undefined): string {
   const count = Number(value ?? 0);
@@ -99,9 +116,242 @@ function formatSeriesCard(s: SeriesWithRelations) {
   };
 }
 
+function toRankingItem(
+  series: SeriesWithRelations,
+  rank: number,
+  score: string,
+  scoreLabel: string,
+) {
+  return {
+    ...formatSeriesCard(series),
+    rank,
+    score,
+    scoreLabel,
+  };
+}
+
 @Injectable()
 export class WebtoonService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async getRanking(params: RankingParams = {}) {
+    const type = params.type ?? 'popular';
+    const period = params.period ?? 'all';
+    const limit = params.limit ?? 10;
+
+    if (!rankingTypes.includes(type as RankingType)) {
+      throw new BadRequestException(`Unsupported ranking type: ${type}`);
+    }
+
+    if (period !== 'all') {
+      throw new BadRequestException('Only period=all is currently supported.');
+    }
+
+    if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
+      throw new BadRequestException('limit must be an integer between 1 and 50.');
+    }
+
+    const rankingType = type as RankingType;
+    const rankingPeriod = period as RankingPeriod;
+
+    if (rankingType === 'paid') {
+      return this.getPaidRanking(rankingPeriod, limit);
+    }
+
+    const series = await this.getRankedSeries(rankingType, limit);
+
+    return {
+      type: rankingType,
+      period: rankingPeriod,
+      limit,
+      items: series.map((item, index) =>
+        toRankingItem(
+          item,
+          index + 1,
+          this.scoreForRanking(item, rankingType),
+          this.scoreLabelForRanking(rankingType),
+        ),
+      ),
+      metadata: {
+        source: 'series_metrics',
+      },
+    };
+  }
+
+  private async getRankedSeries(type: Exclude<RankingType, 'paid'>, limit: number) {
+    const where: Prisma.SeriesWhereInput = {
+      status: { not: 'DRAFT' },
+    };
+    const include = {
+      artistGroup: true,
+      genres: true,
+    };
+
+    if (type === 'rating') {
+      const candidates = await this.prisma.series.findMany({
+        where,
+        include,
+      });
+
+      return candidates
+        .sort((a, b) => {
+          if (a.ratingCount === 0 && b.ratingCount > 0) return 1;
+          if (a.ratingCount > 0 && b.ratingCount === 0) return -1;
+
+          const ratingDiff =
+            Number(b.ratingAverage ?? 0) - Number(a.ratingAverage ?? 0);
+          if (ratingDiff !== 0) return ratingDiff;
+
+          const ratingCountDiff = b.ratingCount - a.ratingCount;
+          if (ratingCountDiff !== 0) return ratingCountDiff;
+
+          const viewCountDiff = Number(b.viewCount) - Number(a.viewCount);
+          if (viewCountDiff !== 0) return viewCountDiff;
+
+          return b.createdAt.getTime() - a.createdAt.getTime();
+        })
+        .slice(0, limit);
+    }
+
+    const orderBy: Prisma.SeriesOrderByWithRelationInput[] =
+      type === 'popular'
+        ? [
+            { viewCount: 'desc' },
+            { favoriteCount: 'desc' },
+            { createdAt: 'desc' },
+          ]
+        : type === 'favorite'
+          ? [
+              { favoriteCount: 'desc' },
+              { viewCount: 'desc' },
+              { createdAt: 'desc' },
+            ]
+          : [{ createdAt: 'desc' }];
+
+    return this.prisma.series.findMany({
+      where,
+      include,
+      orderBy,
+      take: limit,
+    });
+  }
+
+  private async getPaidRanking(period: RankingPeriod, limit: number) {
+    const paymentGroups = await this.prisma.payment.groupBy({
+      by: ['episodeId'],
+      where: { status: 'COMPLETED' },
+      _count: { id: true },
+    });
+
+    if (paymentGroups.length === 0) {
+      const fallback = await this.getRankedSeries('popular', limit);
+      return {
+        type: 'paid' as const,
+        period,
+        limit,
+        items: fallback.map((series, index) =>
+          toRankingItem(series, index + 1, series.viewCount.toString(), 'views'),
+        ),
+        metadata: {
+          source: 'series_metrics_fallback',
+          reason: 'No completed purchases were available for paid ranking.',
+        },
+      };
+    }
+
+    const episodeIds = paymentGroups.map((group) => group.episodeId);
+    const episodes = await this.prisma.episode.findMany({
+      where: { id: { in: episodeIds } },
+      select: { id: true, seriesId: true },
+    });
+    const seriesIdByEpisodeId = new Map(
+      episodes.map((episode) => [episode.id, episode.seriesId]),
+    );
+    const purchaseCountBySeriesId = new Map<string, number>();
+
+    for (const group of paymentGroups) {
+      const seriesId = seriesIdByEpisodeId.get(group.episodeId);
+      if (!seriesId) continue;
+      purchaseCountBySeriesId.set(
+        seriesId,
+        (purchaseCountBySeriesId.get(seriesId) ?? 0) + group._count.id,
+      );
+    }
+
+    const seriesIds = [...purchaseCountBySeriesId.keys()];
+    if (seriesIds.length === 0) {
+      const fallback = await this.getRankedSeries('popular', limit);
+      return {
+        type: 'paid' as const,
+        period,
+        limit,
+        items: fallback.map((series, index) =>
+          toRankingItem(series, index + 1, series.viewCount.toString(), 'views'),
+        ),
+        metadata: {
+          source: 'series_metrics_fallback',
+          reason: 'Completed purchases could not be mapped to series.',
+        },
+      };
+    }
+
+    const series = await this.prisma.series.findMany({
+      where: {
+        id: { in: seriesIds },
+        status: { not: 'DRAFT' },
+      },
+      include: {
+        artistGroup: true,
+        genres: true,
+      },
+    });
+
+    const sorted = series
+      .sort((a, b) => {
+        const purchaseDiff =
+          (purchaseCountBySeriesId.get(b.id) ?? 0) -
+          (purchaseCountBySeriesId.get(a.id) ?? 0);
+        if (purchaseDiff !== 0) return purchaseDiff;
+
+        const viewCountDiff = Number(b.viewCount) - Number(a.viewCount);
+        if (viewCountDiff !== 0) return viewCountDiff;
+
+        return b.createdAt.getTime() - a.createdAt.getTime();
+      })
+      .slice(0, limit);
+
+    return {
+      type: 'paid' as const,
+      period,
+      limit,
+      items: sorted.map((item, index) =>
+        toRankingItem(
+          item,
+          index + 1,
+          String(purchaseCountBySeriesId.get(item.id) ?? 0),
+          'purchases',
+        ),
+      ),
+      metadata: {
+        source: 'completed_payments',
+      },
+    };
+  }
+
+  private scoreForRanking(series: SeriesWithRelations, type: RankingType) {
+    if (type === 'favorite') return String(series.favoriteCount);
+    if (type === 'rating') return Number(series.ratingAverage ?? 0).toFixed(2);
+    if (type === 'new') return series.createdAt.toISOString();
+    return series.viewCount.toString();
+  }
+
+  private scoreLabelForRanking(type: RankingType) {
+    if (type === 'favorite') return 'favorites';
+    if (type === 'rating') return 'rating';
+    if (type === 'new') return 'new';
+    if (type === 'paid') return 'purchases';
+    return 'views';
+  }
 
   async searchWebtoons(params: SearchParams = {}) {
     const {

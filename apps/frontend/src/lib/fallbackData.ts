@@ -26,6 +26,9 @@ export interface Webtoon {
   seoDescription: string | null;
   rating: number;
   views: string;
+  rank?: number;
+  score?: string;
+  scoreLabel?: string;
   isNew?: boolean;
   isFree?: boolean;
   ktnReward?: number;

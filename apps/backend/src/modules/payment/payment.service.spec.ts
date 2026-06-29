@@ -19,15 +19,26 @@ describe('PaymentService Stripe webhook handling', () => {
       findFirst: jest.fn(),
       update: jest.fn(),
     },
+    opsSetting: {
+      findUnique: jest.fn(),
+    },
   };
   const exchangeRateService = {};
+  const opsAuditService = {
+    record: jest.fn(),
+  };
 
   let service: PaymentService;
 
   beforeEach(() => {
     jest.resetAllMocks();
     process.env = { ...originalEnv, STRIPE_WEBHOOK_SECRET: 'whsec_test_secret' };
-    service = new PaymentService(prisma as any, exchangeRateService as any);
+    prisma.opsSetting.findUnique.mockResolvedValue(null);
+    service = new PaymentService(
+      prisma as any,
+      exchangeRateService as any,
+      opsAuditService as any,
+    );
   });
 
   afterAll(() => {
@@ -93,7 +104,11 @@ describe('PaymentService Stripe webhook handling', () => {
 
   it('requires a webhook secret in production', async () => {
     process.env = { ...originalEnv, NODE_ENV: 'production', STRIPE_WEBHOOK_SECRET: '' };
-    service = new PaymentService(prisma as any, exchangeRateService as any);
+    service = new PaymentService(
+      prisma as any,
+      exchangeRateService as any,
+      opsAuditService as any,
+    );
 
     await expect(
       service.handleStripeWebhook(

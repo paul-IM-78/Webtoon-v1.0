@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Controller,
   Get,
   Post,
@@ -12,6 +13,26 @@ import type { SeriesStatus, UpdateDay } from '@prisma/client';
 import { AuthGuard } from '../../common/auth/auth.guard.js';
 import { CurrentUser } from '../../common/auth/current-user.decorator.js';
 import type { AuthenticatedUser } from '../../common/auth/auth.types.js';
+
+const rankingTypes = ['popular', 'favorite', 'rating', 'new', 'paid'] as const;
+type RankingType = (typeof rankingTypes)[number];
+
+function parseRankingType(value: string | undefined): RankingType {
+  if (!value) return 'popular';
+  if (rankingTypes.includes(value as RankingType)) return value as RankingType;
+  throw new BadRequestException(`Unsupported ranking type: ${value}`);
+}
+
+function parseRankingLimit(value: string | undefined): number {
+  if (!value) return 10;
+
+  const limit = Number(value);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
+    throw new BadRequestException('limit must be an integer between 1 and 50.');
+  }
+
+  return limit;
+}
 
 @Controller('webtoons')
 export class WebtoonController {
@@ -64,6 +85,23 @@ export class WebtoonController {
   @Get('genres')
   async getGenres() {
     return this.webtoonService.getGenres();
+  }
+
+  @Get('ranking')
+  async getRanking(
+    @Query('type') type?: string,
+    @Query('period') period?: string,
+    @Query('limit') limit?: string,
+  ) {
+    if (period !== undefined && period !== 'all') {
+      throw new BadRequestException('Only period=all is currently supported.');
+    }
+
+    return this.webtoonService.getRanking({
+      type: parseRankingType(type),
+      period: 'all',
+      limit: parseRankingLimit(limit),
+    });
   }
 
   // ===========================================================================

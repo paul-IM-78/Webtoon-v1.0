@@ -1,19 +1,85 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
-  ChevronLeft,
-  ChevronRight,
-  Eye,
   Flame,
+  Heart,
+  Loader2,
+  ShoppingBag,
+  Sparkles,
   Star,
-  TrendingUp,
   Trophy,
 } from "lucide-react";
 import type { Webtoon } from "@/lib/fallbackData";
+import { apiUrl } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nProvider";
+
+type RankingType = "popular" | "favorite" | "rating" | "new" | "paid";
+
+interface RankingItem extends Webtoon {
+  rank: number;
+  score: string;
+  scoreLabel: string;
+}
+
+interface RankingResponse {
+  type: RankingType;
+  period: "all";
+  limit: number;
+  items: RankingItem[];
+  metadata?: {
+    source?: string;
+    reason?: string;
+  };
+}
+
+const rankingTabs: Array<{
+  type: RankingType;
+  labelKey: string;
+  icon: typeof Flame;
+}> = [
+  { type: "popular", labelKey: "ranking.type.popular", icon: Flame },
+  { type: "favorite", labelKey: "ranking.type.favorite", icon: Heart },
+  { type: "rating", labelKey: "ranking.type.rating", icon: Star },
+  { type: "new", labelKey: "ranking.type.new", icon: Sparkles },
+  { type: "paid", labelKey: "ranking.type.paid", icon: ShoppingBag },
+];
+
+function compactCount(value: string | number | undefined) {
+  const count = Number(value ?? 0);
+  if (!Number.isFinite(count)) return String(value ?? "0");
+  if (count >= 1_000_000_000) return `${(count / 1_000_000_000).toFixed(1)}B`;
+  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`;
+  if (count >= 1_000) return `${(count / 1_000).toFixed(1)}K`;
+  return String(count);
+}
+
+function normalizeFallbackRanking(webtoons: Webtoon[]): RankingItem[] {
+  return webtoons.map((webtoon, index) => ({
+    ...webtoon,
+    rank: index + 1,
+    score: webtoon.score ?? webtoon.viewCount,
+    scoreLabel: webtoon.scoreLabel ?? "views",
+  }));
+}
+
+function scoreText(item: RankingItem, t: (key: string) => string) {
+  if (item.scoreLabel === "favorites") {
+    return `${compactCount(item.score)} ${t("ranking.score.favorites")}`;
+  }
+  if (item.scoreLabel === "rating") {
+    return `${Number(item.score).toFixed(1)} ${t("ranking.score.rating")}`;
+  }
+  if (item.scoreLabel === "purchases") {
+    return `${compactCount(item.score)} ${t("ranking.score.purchases")}`;
+  }
+  if (item.scoreLabel === "new") {
+    return t("ranking.score.new");
+  }
+  return `${compactCount(item.score)} ${t("ranking.score.views")}`;
+}
 
 export default function RankingSection({
   webtoons = [],
@@ -21,132 +87,178 @@ export default function RankingSection({
   webtoons?: Webtoon[];
 }) {
   const { t } = useI18n();
-  const [page, setPage] = useState(0);
-  const totalPages = Math.max(1, Math.ceil(webtoons.length / 5));
-  const currentItems = webtoons.slice(page * 5, page * 5 + 5);
+  const fallbackItems = useMemo(
+    () => normalizeFallbackRanking(webtoons),
+    [webtoons],
+  );
+  const [activeType, setActiveType] = useState<RankingType>("popular");
+  const [items, setItems] = useState<RankingItem[]>(fallbackItems);
+  const [isFallback, setIsFallback] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [metadataReason, setMetadataReason] = useState<string | null>(null);
+
+  useEffect(() => {
+    setItems(fallbackItems);
+  }, [fallbackItems]);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadRanking() {
+      setIsLoading(true);
+      setMetadataReason(null);
+      try {
+        const params = new URLSearchParams({
+          type: activeType,
+          period: "all",
+          limit: "10",
+        });
+        const res = await fetch(apiUrl(`/webtoons/ranking?${params}`));
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const data = (await res.json()) as RankingResponse;
+        if (!isMounted) return;
+        setItems(Array.isArray(data.items) ? data.items : []);
+        setIsFallback(false);
+        setMetadataReason(data.metadata?.reason ?? null);
+      } catch (error) {
+        console.error("Failed to fetch ranking", error);
+        if (!isMounted) return;
+        setItems(fallbackItems);
+        setIsFallback(true);
+        setMetadataReason(null);
+      } finally {
+        if (isMounted) setIsLoading(false);
+      }
+    }
+
+    loadRanking();
+    return () => {
+      isMounted = false;
+    };
+  }, [activeType, fallbackItems]);
 
   return (
     <section className="py-10 sm:py-14">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="mb-6 flex items-center justify-between gap-4">
+        <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary-light">
               <Trophy className="h-5 w-5 text-white" />
             </div>
             <div>
-              <h2 className="flex items-center gap-2 text-xl font-bold text-foreground sm:text-2xl">
-                {t("home.section.popularTop10")}
-                <TrendingUp className="h-5 w-5 text-secondary" />
-              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="flex items-center gap-2 text-xl font-bold text-foreground sm:text-2xl">
+                  {t("ranking.title")}
+                  {isLoading && <Loader2 className="h-4 w-4 animate-spin" />}
+                </h2>
+                {isFallback && (
+                  <span className="rounded-full border border-warning/30 bg-warning/10 px-2 py-0.5 text-[10px] font-bold text-warning">
+                    DEV FALLBACK
+                  </span>
+                )}
+              </div>
               <p className="mt-0.5 text-xs text-muted">
-                {t("home.section.popularSubtitle")}
+                {t("ranking.period.all")}
               </p>
+              {metadataReason && (
+                <p className="mt-1 text-xs text-warning">{metadataReason}</p>
+              )}
             </div>
           </div>
 
-          {totalPages > 1 && (
-            <div className="flex items-center gap-2">
-              <span className="mr-1 text-xs text-muted">
-                {page * 5 + 1}-{Math.min((page + 1) * 5, webtoons.length)}
-              </span>
-              <button
-                type="button"
-                onClick={() => setPage((current) => Math.max(0, current - 1))}
-                disabled={page === 0}
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 text-muted transition-colors hover:border-primary/50 hover:text-primary disabled:cursor-not-allowed disabled:border-white/5 disabled:text-muted/30"
-                aria-label={t("home.hero.previous")}
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setPage((current) => Math.min(totalPages - 1, current + 1))
-                }
-                disabled={page >= totalPages - 1}
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 text-muted transition-colors hover:border-primary/50 hover:text-primary disabled:cursor-not-allowed disabled:border-white/5 disabled:text-muted/30"
-                aria-label={t("home.hero.next")}
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
-          )}
+          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 scrollbar-hide">
+            {rankingTabs.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeType === tab.type;
+              return (
+                <button
+                  key={tab.type}
+                  type="button"
+                  onClick={() => setActiveType(tab.type)}
+                  className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-semibold transition-colors ${
+                    isActive
+                      ? "border-primary/40 bg-primary/15 text-primary"
+                      : "border-white/10 bg-surface text-muted hover:border-white/20 hover:text-foreground"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  {t(tab.labelKey)}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {currentItems.length === 0 ? (
+        {items.length === 0 ? (
           <div className="rounded-xl border border-dashed border-white/10 bg-surface/40 px-4 py-10 text-center text-sm text-muted">
-            {t("home.empty")}
+            {t("ranking.empty")}
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {currentItems.map((webtoon, idx) => {
-              const rank = page * 5 + idx + 1;
-              const isTop3 = rank <= 3;
+          <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
+            {items.map((webtoon) => {
+              const isTop3 = webtoon.rank <= 3;
               const thumbnail = webtoon.coverImageUrl || webtoon.thumbnail;
 
               return (
                 <Link
                   href={`/webtoon/${encodeURIComponent(webtoon.id)}`}
-                  key={webtoon.id}
+                  key={`${activeType}-${webtoon.id}`}
                   className={`group relative overflow-hidden rounded-lg transition-all duration-300 hover:-translate-y-0.5 ${
                     isTop3
                       ? "border border-primary/20 bg-gradient-to-br from-primary/10 to-surface hover:border-primary/40"
                       : "border border-white/5 bg-surface hover:border-white/10"
                   }`}
                 >
-                  <div className="flex items-center gap-2.5 p-2">
-                    <div className="w-7 flex-shrink-0 text-center">
+                  <div className="flex items-center gap-3 p-2.5">
+                    <div className="w-8 flex-shrink-0 text-center">
                       <span
-                        className={`text-lg font-black ${
-                          rank === 1
+                        className={`text-xl font-black ${
+                          webtoon.rank === 1
                             ? "text-primary"
-                            : rank === 2
+                            : webtoon.rank === 2
                               ? "text-primary-light"
-                              : rank === 3
+                              : webtoon.rank === 3
                                 ? "text-secondary"
                                 : "text-muted/40"
                         }`}
                       >
-                        {rank}
+                        {webtoon.rank}
                       </span>
                       {isTop3 && (
                         <Flame className="mx-auto mt-0.5 h-3 w-3 text-warning" />
                       )}
                     </div>
 
-                    <div className="relative h-[52px] w-10 flex-shrink-0 overflow-hidden rounded-md bg-surface-light">
+                    <div className="relative h-[58px] w-11 flex-shrink-0 overflow-hidden rounded-md bg-surface-light">
                       <Image
                         src={thumbnail}
                         alt={webtoon.title}
                         fill
                         className="object-cover transition-transform duration-500 group-hover:scale-110"
-                        sizes="40px"
+                        sizes="44px"
                       />
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <h3 className="truncate text-xs font-semibold leading-snug text-foreground transition-colors group-hover:text-primary">
+                      <h3 className="truncate text-sm font-semibold leading-snug text-foreground transition-colors group-hover:text-primary">
                         {webtoon.title}
                       </h3>
                       <p className="truncate text-[11px] text-muted">
                         {webtoon.author}
                       </p>
                       <div className="mt-1 flex flex-wrap items-center gap-2">
-                        <div className="flex items-center gap-0.5">
-                          <Star className="h-3 w-3 fill-warning text-warning" />
-                          <span className="text-[11px] font-medium text-foreground">
-                            {(webtoon.ratingAverage ?? webtoon.rating).toFixed(1)}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-0.5">
-                          <Eye className="h-3 w-3 text-muted" />
-                          <span className="text-[11px] text-muted">
-                            {webtoon.views}
-                          </span>
-                        </div>
+                        <span className="rounded bg-surface-light px-1.5 py-px text-[10px] font-medium text-foreground">
+                          {scoreText(webtoon, t)}
+                        </span>
                         <span className="rounded bg-surface-light px-1.5 py-px text-[10px] text-muted/80">
                           {webtoon.genre}
                         </span>
+                        {webtoon.isWaitFree && (
+                          <span className="rounded bg-primary/10 px-1.5 py-px text-[10px] text-primary">
+                            {t("home.card.waitFree")}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
