@@ -36,6 +36,7 @@ describe('WebtoonService ranking', () => {
   function createService() {
     const prisma = {
       series: {
+        count: jest.fn(),
         findMany: jest.fn(),
       },
       payment: {
@@ -124,5 +125,123 @@ describe('WebtoonService ranking', () => {
     await expect(
       service.getRanking({ type: 'unknown', period: 'all', limit: 10 }),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+describe('WebtoonService search', () => {
+  function createService() {
+    const prisma = {
+      series: {
+        count: jest.fn(),
+        findMany: jest.fn(),
+      },
+      payment: {
+        groupBy: jest.fn(),
+      },
+      episode: {
+        findMany: jest.fn(),
+      },
+    };
+
+    return {
+      prisma,
+      service: new WebtoonService(prisma as never),
+    };
+  }
+
+  it('excludes drafts by default and returns pagination metadata', async () => {
+    const { prisma, service } = createService();
+    prisma.series.count.mockResolvedValue(0 as never);
+    prisma.series.findMany.mockResolvedValue([] as never);
+
+    const result = await service.searchWebtoons({});
+
+    expect(prisma.series.count).toHaveBeenCalledWith({
+      where: { status: { not: 'DRAFT' } },
+    });
+    expect(prisma.series.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { status: { not: 'DRAFT' } },
+        take: 24,
+        skip: 0,
+      }),
+    );
+    expect(result.items).toEqual([]);
+    expect(result.pagination).toEqual(
+      expect.objectContaining({
+        page: 1,
+        limit: 24,
+        totalCount: 0,
+        totalPages: 0,
+        hasNextPage: false,
+      }),
+    );
+  });
+
+  it('applies updateDay, wait-free, free episode filters, and favorite sorting', async () => {
+    const { prisma, service } = createService();
+    prisma.series.count.mockResolvedValue(25 as never);
+    prisma.series.findMany.mockResolvedValue([
+      series({
+        id: 'favorite-series',
+        updateDay: 'MON',
+        isWaitFree: true,
+        favoriteCount: 200,
+      }),
+    ] as never);
+
+    const result = await service.searchWebtoons({
+      updateDay: 'MON',
+      isWaitFree: true,
+      hasFreeEpisode: true,
+      sortBy: 'favorite',
+      page: 2,
+      limit: 12,
+    });
+
+    expect(prisma.series.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          status: { not: 'DRAFT' },
+          updateDay: 'MON',
+          isWaitFree: true,
+          episodes: { some: { accessType: 'FREE' } },
+        }),
+        orderBy: { favoriteCount: 'desc' },
+        take: 12,
+        skip: 12,
+      }),
+    );
+    expect(result.items).toHaveLength(1);
+    expect(result.pagination.hasNextPage).toBe(true);
+    expect(result.filters).toEqual(
+      expect.objectContaining({
+        updateDay: 'MON',
+        sort: 'favorite',
+        isWaitFree: true,
+        hasFreeEpisode: true,
+        excludeDraft: true,
+      }),
+    );
+  });
+
+  it.each([
+    ['popular', { viewCount: 'desc' }],
+    ['rating', { ratingAverage: 'desc' }],
+    ['new', { createdAt: 'desc' }],
+    ['favorite', { favoriteCount: 'desc' }],
+    ['latest', { updatedAt: 'desc' }],
+  ] as const)('uses %s ordering for search', async (sortBy, orderBy) => {
+    const { prisma, service } = createService();
+    prisma.series.count.mockResolvedValue(0 as never);
+    prisma.series.findMany.mockResolvedValue([] as never);
+
+    await service.searchWebtoons({ sortBy });
+
+    expect(prisma.series.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderBy,
+      }),
+    );
   });
 });

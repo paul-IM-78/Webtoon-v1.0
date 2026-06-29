@@ -23,7 +23,7 @@ interface SearchParams {
   isWaitFree?: boolean;
   hasFreeEpisode?: boolean;
   excludeDraft?: boolean;
-  sortBy?: 'latest' | 'popular' | 'rating' | 'new';
+  sortBy?: 'latest' | 'popular' | 'rating' | 'new' | 'favorite';
   page?: number;
   limit?: number;
 }
@@ -362,10 +362,10 @@ export class WebtoonService {
       isFeatured,
       isWaitFree,
       hasFreeEpisode,
-      excludeDraft,
+      excludeDraft = true,
       sortBy = 'latest',
       page = 1,
-      limit = 20,
+      limit = 24,
     } = params;
 
     const where: Prisma.SeriesWhereInput = {};
@@ -388,7 +388,7 @@ export class WebtoonService {
 
     if (status) {
       where.status = status;
-    } else if (excludeDraft) {
+    } else if (excludeDraft !== false) {
       where.status = { not: 'DRAFT' };
     }
 
@@ -413,6 +413,8 @@ export class WebtoonService {
         ? { viewCount: 'desc' }
         : sortBy === 'rating'
           ? { ratingAverage: 'desc' }
+          : sortBy === 'favorite'
+            ? { favoriteCount: 'desc' }
           : sortBy === 'new'
             ? { createdAt: 'desc' }
           : { updatedAt: 'desc' };
@@ -430,14 +432,31 @@ export class WebtoonService {
       skip,
     });
 
+    const formatted = results.map(formatSeriesCard);
+    const pagination = {
+      page,
+      limit,
+      totalCount,
+      totalPages: Math.ceil(totalCount / limit),
+      hasMore: skip + results.length < totalCount,
+      hasNextPage: skip + results.length < totalCount,
+    };
+
     return {
-      results: results.map(formatSeriesCard),
+      results: formatted,
+      items: formatted,
       pagination: {
-        page,
-        limit,
-        totalCount,
-        totalPages: Math.ceil(totalCount / limit),
-        hasMore: skip + results.length < totalCount,
+        ...pagination,
+      },
+      filters: {
+        keyword: search,
+        status,
+        updateDay,
+        genre,
+        sort: sortBy,
+        isWaitFree,
+        hasFreeEpisode,
+        excludeDraft,
       },
     };
   }

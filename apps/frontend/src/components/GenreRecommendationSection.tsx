@@ -40,7 +40,7 @@ export default function GenreRecommendationSection({
             </div>
           </div>
           <Link
-            href="#search-panel"
+            href="/webtoons"
             className="text-xs font-medium text-muted transition-colors hover:text-primary"
           >
             {t("home.viewAll")}
@@ -52,7 +52,7 @@ export default function GenreRecommendationSection({
             visibleGenres.map((genre) => (
               <Link
                 key={genre.id}
-                href="#search-panel"
+                href={`/webtoons?genre=${encodeURIComponent(genre.name)}`}
                 className="rounded-full border border-white/10 bg-surface px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:border-primary/40 hover:text-primary"
               >
                 {genre.name}

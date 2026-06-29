@@ -16,6 +16,19 @@ import type { AuthenticatedUser } from '../../common/auth/auth.types.js';
 
 const rankingTypes = ['popular', 'favorite', 'rating', 'new', 'paid'] as const;
 type RankingType = (typeof rankingTypes)[number];
+const searchStatuses = ['ONGOING', 'COMPLETED', 'HIATUS'] as const;
+const updateDays = [
+  'MON',
+  'TUE',
+  'WED',
+  'THU',
+  'FRI',
+  'SAT',
+  'SUN',
+  'IRREGULAR',
+] as const;
+const searchSorts = ['latest', 'popular', 'rating', 'new', 'favorite'] as const;
+type SearchSort = (typeof searchSorts)[number];
 
 function parseRankingType(value: string | undefined): RankingType {
   if (!value) return 'popular';
@@ -34,6 +47,63 @@ function parseRankingLimit(value: string | undefined): number {
   return limit;
 }
 
+function parseBoolean(value: string | undefined, name: string): boolean | undefined {
+  if (value === undefined || value === '') return undefined;
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  throw new BadRequestException(`${name} must be true or false.`);
+}
+
+function parseSearchPage(value: string | undefined): number {
+  if (!value) return 1;
+
+  const page = Number(value);
+  if (!Number.isInteger(page) || page < 1) {
+    throw new BadRequestException('page must be an integer greater than or equal to 1.');
+  }
+
+  return page;
+}
+
+function parseSearchLimit(value: string | undefined): number {
+  if (!value) return 24;
+
+  const limit = Number(value);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
+    throw new BadRequestException('limit must be an integer between 1 and 50.');
+  }
+
+  return limit;
+}
+
+function parseSearchStatus(value: string | undefined): SeriesStatus | undefined {
+  if (!value) return undefined;
+  if (searchStatuses.includes(value as (typeof searchStatuses)[number])) {
+    return value as SeriesStatus;
+  }
+
+  throw new BadRequestException(`Unsupported status: ${value}`);
+}
+
+function parseUpdateDay(value: string | undefined): UpdateDay | undefined {
+  if (!value) return undefined;
+  if (updateDays.includes(value as (typeof updateDays)[number])) {
+    return value as UpdateDay;
+  }
+
+  throw new BadRequestException(`Unsupported updateDay: ${value}`);
+}
+
+function parseSearchSort(
+  sortBy: string | undefined,
+  sort: string | undefined,
+): SearchSort {
+  const value = sortBy ?? sort ?? 'latest';
+  if (searchSorts.includes(value as SearchSort)) return value as SearchSort;
+
+  throw new BadRequestException(`Unsupported sort: ${value}`);
+}
+
 @Controller('webtoons')
 export class WebtoonController {
   constructor(private readonly webtoonService: WebtoonService) {}
@@ -50,30 +120,31 @@ export class WebtoonController {
   @Get('search')
   async searchWebtoons(
     @Query('search') search?: string,
+    @Query('keyword') keyword?: string,
     @Query('genre') genre?: string,
-    @Query('status') status?: SeriesStatus,
-    @Query('updateDay') updateDay?: UpdateDay,
+    @Query('status') status?: string,
+    @Query('updateDay') updateDay?: string,
     @Query('isFeatured') isFeatured?: string,
     @Query('isWaitFree') isWaitFree?: string,
     @Query('hasFreeEpisode') hasFreeEpisode?: string,
     @Query('excludeDraft') excludeDraft?: string,
-    @Query('sortBy') sortBy?: 'latest' | 'popular' | 'rating' | 'new',
-    @Query('sort') sort?: 'latest' | 'popular' | 'rating' | 'new',
+    @Query('sortBy') sortBy?: string,
+    @Query('sort') sort?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
     return this.webtoonService.searchWebtoons({
-      search,
+      search: keyword ?? search,
       genre,
-      status,
-      updateDay,
-      isFeatured: isFeatured === undefined ? undefined : isFeatured === 'true',
-      isWaitFree: isWaitFree === undefined ? undefined : isWaitFree === 'true',
-      hasFreeEpisode: hasFreeEpisode === 'true',
-      excludeDraft: excludeDraft === 'true',
-      sortBy: sortBy ?? sort,
-      page: page ? parseInt(page, 10) : undefined,
-      limit: limit ? parseInt(limit, 10) : undefined,
+      status: parseSearchStatus(status),
+      updateDay: parseUpdateDay(updateDay),
+      isFeatured: parseBoolean(isFeatured, 'isFeatured'),
+      isWaitFree: parseBoolean(isWaitFree, 'isWaitFree'),
+      hasFreeEpisode: parseBoolean(hasFreeEpisode, 'hasFreeEpisode'),
+      excludeDraft: parseBoolean(excludeDraft, 'excludeDraft') ?? true,
+      sortBy: parseSearchSort(sortBy, sort),
+      page: parseSearchPage(page),
+      limit: parseSearchLimit(limit),
     });
   }
 

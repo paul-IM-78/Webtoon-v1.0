@@ -279,6 +279,7 @@ export default async function HomePage() {
         icon={<Sparkles className="h-5 w-5 text-secondary" />}
         webtoons={newSeries.items}
         isFallback={newSeries.isFallback}
+        viewAllHref="/webtoons?sort=new"
       />
 
       <CurationRow
@@ -287,6 +288,7 @@ export default async function HomePage() {
         icon={<Unlock className="h-5 w-5 text-success" />}
         webtoons={freeSeries.items}
         isFallback={freeSeries.isFallback}
+        viewAllHref="/webtoons?hasFreeEpisode=true"
       />
 
       <CurationRow
@@ -295,6 +297,7 @@ export default async function HomePage() {
         icon={<Gift className="h-5 w-5 text-primary" />}
         webtoons={waitFreeSeries.items}
         isFallback={waitFreeSeries.isFallback}
+        viewAllHref="/webtoons?isWaitFree=true"
       />
 
       <CurationRow
@@ -303,6 +306,7 @@ export default async function HomePage() {
         icon={<CheckCircle2 className="h-5 w-5 text-secondary" />}
         webtoons={completedSeries.items}
         isFallback={completedSeries.isFallback}
+        viewAllHref="/webtoons?status=COMPLETED"
       />
 
       {separator()}
