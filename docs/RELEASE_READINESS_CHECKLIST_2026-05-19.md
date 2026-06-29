@@ -64,7 +64,7 @@
 
 ## 5단계: Mock/Fallback/프로토타입 격리
 
-1. `apps/frontend` 대시보드 mock/fallback은 운영 분리되었지만 루트 `src/mock`, `src/api/diagnosisService.ts`, `src/components/*Diagnosis*` 계열 프로토타입 코드가 남아 있다.
+1. `apps/frontend` 대시보드 mock/fallback은 운영 분리되었다. 루트 `src/mock`, `src/api/diagnosisService.ts`, `src/components/*Diagnosis*` 계열 프로토타입 코드는 `_archive/legacy/src/`로 격리되었다.
 2. 출시 앱에 포함되지 않는 코드는 `legacy/`, `prototype/`, `experiments/` 등으로 명확히 격리한다.
 3. 운영 번들/배포 대상에 루트 `src/`가 섞이지 않는지 확인한다.
 4. fallback 관련 문서를 운영 금지/개발 전용 기준으로 업데이트한다.
@@ -118,4 +118,3 @@
 3. CI release gate 강화
 4. mojibake/legacy mock 정리
 5. webhook 재처리/관측 연결
-
