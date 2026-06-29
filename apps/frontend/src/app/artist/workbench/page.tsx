@@ -8,9 +8,11 @@ import {
   BarChart3,
   BookOpen,
   CheckCircle2,
+  Edit3,
   FileWarning,
   Layers,
   ListChecks,
+  Plus,
   RefreshCw,
   WalletCards,
   type LucideIcon,
@@ -129,15 +131,24 @@ function ArtistWorkbenchContent() {
               revenue, and drill into settlement payouts.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => void refresh()}
-            disabled={isLoading}
-            className="inline-flex items-center justify-center gap-2 rounded-md border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-bold text-white transition hover:border-primary/40 disabled:opacity-50"
-          >
-            <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
-            Refresh
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/artist/workbench/series/new"
+              className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-bold text-white transition hover:bg-primary/90"
+            >
+              <Plus className="h-4 w-4" />
+              New series
+            </Link>
+            <button
+              type="button"
+              onClick={() => void refresh()}
+              disabled={isLoading}
+              className="inline-flex items-center justify-center gap-2 rounded-md border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-bold text-white transition hover:border-primary/40 disabled:opacity-50"
+            >
+              <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+              Refresh
+            </button>
+          </div>
         </div>
 
         <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -255,10 +266,22 @@ function ContentTab({ data }: { data: ArtistWorkbenchResponse | null }) {
                 {series.episodeCount} episodes · {series.favorites} favorites
               </p>
             </div>
-            <div className="grid grid-cols-3 gap-2 text-right">
-              <MiniStat label="Reads" value={series.reads} />
-              <MiniStat label="Sales" value={series.purchases} />
-              <MiniStat label="Revenue" value={`$${Number(series.revenueUsd).toLocaleString()}`} />
+            <div className="flex flex-col gap-3 lg:items-end">
+              <div className="grid grid-cols-3 gap-2 text-right">
+                <MiniStat label="Reads" value={series.reads} />
+                <MiniStat label="Sales" value={series.purchases} />
+                <MiniStat
+                  label="Revenue"
+                  value={`$${Number(series.revenueUsd).toLocaleString()}`}
+                />
+              </div>
+              <Link
+                href={`/artist/workbench/series/${series.id}`}
+                className="inline-flex items-center justify-center gap-2 rounded-md border border-white/10 px-3 py-2 text-sm font-bold text-white/70 transition hover:border-primary/40 hover:text-white"
+              >
+                <Edit3 className="h-4 w-4" />
+                Edit metadata
+              </Link>
             </div>
           </div>
 
