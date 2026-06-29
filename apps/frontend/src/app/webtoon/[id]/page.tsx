@@ -14,6 +14,7 @@ import WebtoonMetaHero from "@/components/webtoon/WebtoonMetaHero";
 import WalletDashboardBar from "@/components/webtoon/WalletDashboardBar";
 import EpisodeList from "@/components/webtoon/EpisodeList";
 import PaymentBottomSheet from "@/components/webtoon/PaymentBottomSheet";
+import SeriesReviews from "@/components/webtoon/SeriesReviews";
 import {
   DEV_FALLBACK_EPISODES,
   DEV_FALLBACK_WEBTOON_DETAIL,
@@ -316,6 +317,18 @@ export default function WebtoonDetailPage() {
     }));
   };
 
+  const updateReviewSummary = (summary: {
+    ratingAverage: number;
+    ratingCount: number;
+  }) => {
+    setWebtoon((prev) => ({
+      ...prev,
+      rating: summary.ratingAverage,
+      ratingAverage: summary.ratingAverage,
+      ratingCount: summary.ratingCount,
+    }));
+  };
+
   const handlePurchaseClick = (episode: EpisodeItem) => {
     setSelectedEpisode(episode);
     setIsPaymentOpen(true);
@@ -529,6 +542,15 @@ export default function WebtoonDetailPage() {
           })
         }
         onPurchase={handlePurchaseClick}
+      />
+
+      <SeriesReviews
+        seriesId={seriesId}
+        initialSummary={{
+          ratingAverage: Number(webtoon.ratingAverage ?? webtoon.rating ?? 0),
+          ratingCount: Number(webtoon.ratingCount ?? 0),
+        }}
+        onSummaryChange={updateReviewSummary}
       />
 
       <PaymentBottomSheet

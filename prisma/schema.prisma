@@ -103,12 +103,16 @@ model User {
   oauthId       String?
 
   // ── 관계 ──
-  artistProfile   ArtistProfile?
-  agencyAdmins    AgencyAdmin[]
-  payments        Payment[]
-  ktnTransactions KtnTransaction[]
-  readHistory     ReadHistory[]
-  favorites       Favorite[]
+  artistProfile       ArtistProfile?
+  agencyAdmins        AgencyAdmin[]
+  payments            Payment[]
+  ktnTransactions     KtnTransaction[]
+  readHistory         ReadHistory[]
+  favorites           Favorite[]
+  episodeComments     EpisodeComment[]
+  episodeCommentLikes EpisodeCommentLike[]
+  seriesReviews       SeriesReview[]
+  seriesReviewLikes   SeriesReviewLike[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -262,6 +266,7 @@ model Series {
   episodes  Episode[]
   genres    Genre[]
   favorites Favorite[]
+  reviews   SeriesReview[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -296,6 +301,7 @@ model Episode {
   images      EpisodeImage[]
   payments    Payment[]
   readHistory ReadHistory[]
+  comments    EpisodeComment[]
 
   publishedAt DateTime?
   createdAt   DateTime  @default(now())
@@ -344,6 +350,83 @@ model Favorite {
   @@unique([userId, seriesId])
   @@index([userId])
   @@index([seriesId])
+}
+
+model SeriesReview {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  seriesId String
+  series   Series @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+
+  rating    Int
+  content   String?
+  likeCount Int     @default(0)
+  isHidden  Boolean @default(false)
+
+  likes SeriesReviewLike[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, seriesId])
+  @@index([seriesId, rating])
+  @@index([seriesId, createdAt])
+  @@index([userId])
+  @@index([isHidden])
+}
+
+model SeriesReviewLike {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  reviewId String
+  review   SeriesReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, reviewId])
+  @@index([reviewId])
+  @@index([userId])
+}
+
+model EpisodeComment {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  episodeId String
+  episode   Episode @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+
+  content   String
+  likeCount Int     @default(0)
+  isHidden  Boolean @default(false)
+
+  likes EpisodeCommentLike[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([episodeId, createdAt])
+  @@index([userId])
+  @@index([isHidden])
+}
+
+model EpisodeCommentLike {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  commentId String
+  comment   EpisodeComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, commentId])
+  @@index([commentId])
+  @@index([userId])
 }
 
 // ────────────────────────────────────────────────────────────────────────────

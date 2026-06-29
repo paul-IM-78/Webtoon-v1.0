@@ -28,6 +28,8 @@ import { AgencyModule } from './modules/agency/agency.module.js';
 import { OpsModule } from './modules/ops/ops.module.js';
 import { AuthModule } from './common/auth/auth.module.js';
 import { MetricsModule } from './common/observability/metrics.module.js';
+import { CommentsModule } from './modules/comments/comments.module.js';
+import { ReviewsModule } from './modules/reviews/reviews.module.js';
 
 /**
  * AppModule — 루트 애플리케이션 모듈
@@ -69,6 +71,8 @@ import { MetricsModule } from './common/observability/metrics.module.js';
     ArtistModule,
     AgencyModule,
     OpsModule,
+    CommentsModule,
+    ReviewsModule,
 
     // Phase 2: 결제/정산/환율
     PaymentModule,

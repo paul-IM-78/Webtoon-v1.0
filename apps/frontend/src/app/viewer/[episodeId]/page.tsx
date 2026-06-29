@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import PaymentModal from "@/components/PaymentModal";
+import EpisodeComments from "@/components/webtoon/EpisodeComments";
 import { useI18n } from "@/i18n/I18nProvider";
 import { apiUrl } from "@/lib/api";
 import { authHeaders, getAuthSession } from "@/lib/auth";
@@ -894,6 +895,8 @@ export default function WebtoonViewerPage() {
             </button>
           </div>
         </div>
+
+        <EpisodeComments episodeId={episodeId} />
       </div>
 
       <nav
