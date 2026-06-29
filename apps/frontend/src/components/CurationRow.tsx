@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, type ReactNode } from "react";
+import Link from "next/link";
 import { ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 import WebtoonCard from "./WebtoonCard";
 import type { Webtoon } from "@/lib/fallbackData";
@@ -14,6 +15,7 @@ interface CurationRowProps {
   icon?: ReactNode;
   webtoons: Webtoon[];
   isFallback?: boolean;
+  viewAllHref?: string;
 }
 
 export default function CurationRow({
@@ -24,6 +26,7 @@ export default function CurationRow({
   icon,
   webtoons,
   isFallback = false,
+  viewAllHref = "#search-panel",
 }: CurationRowProps) {
   const { t } = useI18n();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -79,12 +82,12 @@ export default function CurationRow({
             >
               <ChevronRight className="h-4 w-4" />
             </button>
-            <a
-              href="#search-panel"
+            <Link
+              href={viewAllHref}
               className="ml-2 hidden text-xs text-muted transition-colors hover:text-primary sm:inline-block"
             >
               {t("home.viewAll")}
-            </a>
+            </Link>
           </div>
         </div>
 

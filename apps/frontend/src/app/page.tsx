@@ -264,6 +264,7 @@ export default async function HomePage() {
         icon={<CalendarDays className="h-5 w-5 text-primary" />}
         webtoons={todayUpdates.items}
         isFallback={todayUpdates.isFallback}
+        viewAllHref="/webtoons/daily"
       />
 
       {separator()}
