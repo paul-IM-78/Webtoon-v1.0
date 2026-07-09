@@ -55,7 +55,10 @@ export default function GlobalNavigationBar({
       ? [{ label: t("nav.settlement"), href: "/settlement" }]
       : []),
     ...(canAccessPage(session, "adminOps")
-      ? [{ label: t("nav.ops"), href: "/admin/ops" }]
+      ? [
+          { label: t("nav.ops"), href: "/admin/ops" },
+          { label: "Publication Review", href: "/admin/publication-requests" },
+        ]
       : []),
   ];
   const allNavItems = [...navItems, ...roleNavItems];
@@ -198,6 +201,13 @@ export default function GlobalNavigationBar({
                 </a>
 
                 <a
+                  href="/wallet"
+                  className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-2 text-sm font-semibold text-white/70 transition hover:border-primary/40 hover:text-white"
+                >
+                  Wallet
+                </a>
+
+                <a
                   href="/mypage"
                   className="w-9 h-9 rounded-full bg-gradient-to-br from-primary to-primary-light flex items-center justify-center ring-2 ring-primary/20 hover:ring-primary/40 transition-all"
                   aria-label={t("nav.myPage")}
@@ -237,6 +247,14 @@ export default function GlobalNavigationBar({
                 {item.label}
               </a>
             ))}
+            {effectiveIsLoggedIn && (
+              <a
+                href="/wallet"
+                className="px-4 py-3 text-sm font-medium text-muted hover:text-foreground hover:bg-white/5 rounded-lg transition-colors"
+              >
+                Wallet
+              </a>
+            )}
             <div className="flex items-center gap-2 px-4 py-3 mt-1 border-t border-white/5">
               {localeOptions.map((lang) => (
                 <button

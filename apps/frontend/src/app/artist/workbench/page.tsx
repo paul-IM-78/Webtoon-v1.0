@@ -266,8 +266,8 @@ function ContentTab({ data }: { data: ArtistWorkbenchResponse | null }) {
                 {series.description || "Description is missing."}
               </p>
               <p className="mt-2 text-xs text-white/35">
-                {series.genres.length ? series.genres.join(", ") : "No genres"} ·{" "}
-                {series.episodeCount} episodes · {series.favorites} favorites
+                {series.genres.length ? series.genres.join(", ") : "No genres"} -{" "}
+                {series.episodeCount} episodes - {series.favorites} favorites
               </p>
             </div>
             <div className="flex flex-col gap-3 lg:items-end">
@@ -279,13 +279,22 @@ function ContentTab({ data }: { data: ArtistWorkbenchResponse | null }) {
                   value={`$${Number(series.revenueUsd).toLocaleString()}`}
                 />
               </div>
-              <Link
-                href={`/artist/workbench/series/${series.id}`}
-                className="inline-flex items-center justify-center gap-2 rounded-md border border-white/10 px-3 py-2 text-sm font-bold text-white/70 transition hover:border-primary/40 hover:text-white"
-              >
-                <Edit3 className="h-4 w-4" />
-                Edit metadata
-              </Link>
+              <div className="flex flex-wrap justify-start gap-2 lg:justify-end">
+                <Link
+                  href={`/artist/workbench/series/${series.id}/episodes`}
+                  className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-bold text-white transition hover:bg-primary/90"
+                >
+                  <BookOpen className="h-4 w-4" />
+                  Manage episodes
+                </Link>
+                <Link
+                  href={`/artist/workbench/series/${series.id}`}
+                  className="inline-flex items-center justify-center gap-2 rounded-md border border-white/10 px-3 py-2 text-sm font-bold text-white/70 transition hover:border-primary/40 hover:text-white"
+                >
+                  <Edit3 className="h-4 w-4" />
+                  Edit metadata
+                </Link>
+              </div>
             </div>
           </div>
 
@@ -306,7 +315,12 @@ function ContentTab({ data }: { data: ArtistWorkbenchResponse | null }) {
                 {series.episodes.map((episode) => (
                   <tr key={episode.id} className="border-b border-white/5 last:border-0">
                     <td className="py-3 text-white">
-                      #{episode.episodeNumber} {episode.title}
+                      <Link
+                        href={`/artist/workbench/series/${series.id}/episodes/${episode.id}`}
+                        className="font-bold text-white transition hover:text-primary"
+                      >
+                        #{episode.episodeNumber} {episode.title}
+                      </Link>
                     </td>
                     <td className="py-3 text-white/55">{episode.accessType}</td>
                     <td className="py-3 text-white/55">
@@ -340,7 +354,7 @@ function TasksTab({ data }: { data: ArtistWorkbenchResponse | null }) {
         items={data.tasks.draftSeries.map((item) => ({
           id: item.id,
           title: item.title,
-          body: `${item.episodeCount} episodes · updated ${formatDate(item.updatedAt)}`,
+          body: `${item.episodeCount} episodes - updated ${formatDate(item.updatedAt)}`,
         }))}
       />
       <TaskPanel
@@ -363,7 +377,7 @@ function TasksTab({ data }: { data: ArtistWorkbenchResponse | null }) {
         items={data.tasks.unpublishedEpisodes.map((item) => ({
           id: item.id,
           title: `${item.seriesTitle} #${item.episodeNumber}`,
-          body: `${item.title} · ${item.imageCount} images`,
+          body: `${item.title} - ${item.imageCount} images`,
         }))}
       />
     </div>
@@ -399,7 +413,7 @@ function AnalyticsTab({ data }: { data: ArtistWorkbenchResponse | null }) {
                   </p>
                 </td>
                 <td className="py-3 text-white/55">
-                  {item.publishedAt ? "Published" : "Unpublished"} · {item.accessType}
+                  {item.publishedAt ? "Published" : "Unpublished"} - {item.accessType}
                 </td>
                 <td className="py-3 text-right text-white/55">{item.reads.toLocaleString()}</td>
                 <td className="py-3 text-right text-white/55">{item.purchases}</td>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import GlobalNavigationBar from "@/components/GlobalNavigationBar";
 import ArtistSeriesForm from "@/components/artist/ArtistSeriesForm";
@@ -55,16 +56,24 @@ export default function EditArtistSeriesPage() {
         ktnBalance={Number(session?.user.ktnBalance ?? 0)}
       />
       <section className="mx-auto max-w-5xl px-4 pb-16 pt-24 sm:px-6 lg:px-8">
-        <div className="mb-6 border-b border-white/10 pb-6">
-          <p className="text-xs font-black uppercase tracking-[0.18em] text-primary">
-            {t("artist.series.workbench")}
-          </p>
-          <h1 className="mt-2 text-3xl font-black text-white">
-            {t("artist.series.editSeries")}
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-white/50">
-            {t("artist.series.editDescription")}
-          </p>
+        <div className="mb-6 flex flex-col gap-4 border-b border-white/10 pb-6 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <p className="text-xs font-black uppercase tracking-[0.18em] text-primary">
+              {t("artist.series.workbench")}
+            </p>
+            <h1 className="mt-2 text-3xl font-black text-white">
+              {t("artist.series.editSeries")}
+            </h1>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-white/50">
+              {t("artist.series.editDescription")}
+            </p>
+          </div>
+          <Link
+            href={`/artist/workbench/series/${params.seriesId}/episodes`}
+            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-bold text-white transition hover:bg-primary/90"
+          >
+            Manage episodes
+          </Link>
         </div>
 
         {error && (
