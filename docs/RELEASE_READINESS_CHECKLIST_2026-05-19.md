@@ -159,3 +159,33 @@ Updated non-Solana Go/No-Go order:
 7. `npm run storage:rehearsal`
 8. `npm run stripe:webhook:rehearsal`
 9. Manual browser QA for USER, ARTIST, AGENCY_ADMIN, and SUPER_ADMIN.
+
+## 2026-07-09 manual release QA
+
+Manual QA has been captured in
+[MANUAL_QA_CHECKLIST.md](./MANUAL_QA_CHECKLIST.md).
+
+Local API/operator checks completed:
+
+- SUPER_ADMIN alert list, acknowledgement, status/severity/assignee update,
+  resolution, and audit log persistence passed.
+- USER paid episode access was blocked before purchase, unlocked after KTN
+  purchase, recorded in `/library/purchases/me`, and refunded after QA.
+- Payment webhook failure operator handling passed with a temporary failed CARD
+  payment; temporary payment and alert rows were cleaned up after verification.
+- ARTIST publication readiness, request creation, SUPER_ADMIN pending queue
+  visibility, and rejection passed.
+
+Local browser smoke checks completed:
+
+- USER: `/webtoons`, `/mypage`
+- ARTIST: `/artist/workbench`
+- AGENCY_ADMIN: `/agency/workbench`
+- SUPER_ADMIN: `/admin/ops`, `/admin/ops/alerts`,
+  `/admin/publication-requests`
+
+Remaining manual release work:
+
+- Repeat the checklist in staging with production-like object storage.
+- Repeat Stripe webhook rehearsal against the staging webhook forwarding setup.
+- Complete Solana devnet rehearsal after KTN mint issuance.
