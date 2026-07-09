@@ -5,6 +5,12 @@ Last updated: 2026-07-09
 This runbook turns the remaining pre-launch checks into a repeatable staging
 sequence. Run it after local CI gates pass and before production cutover.
 
+Related documents:
+
+- [STAGING_ENVIRONMENT.md](./STAGING_ENVIRONMENT.md)
+- [STAGING_QA_FIXTURES.md](./STAGING_QA_FIXTURES.md)
+- [CI_RELEASE_GATES.md](./CI_RELEASE_GATES.md)
+
 ## 1. Staging Manual QA
 
 Use [MANUAL_QA_CHECKLIST.md](./MANUAL_QA_CHECKLIST.md) as the source checklist.
@@ -23,6 +29,8 @@ Required staging evidence:
 
 Do not use production author, reader, payment, or settlement records for this
 rehearsal. Use disposable staging fixtures and record IDs in the release notes.
+Fixture requirements are defined in
+[STAGING_QA_FIXTURES.md](./STAGING_QA_FIXTURES.md).
 
 ## 2. Storage Switch Rehearsal
 

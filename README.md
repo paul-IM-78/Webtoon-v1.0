@@ -89,10 +89,11 @@ This repository contains working frontend and backend applications, Prisma datab
 |-- prisma/            Prisma schema, migrations, and seed script
 |-- scripts/           Local verification, smoke tests, rehearsal scripts
 |-- _archive/legacy/   Archived legacy files moved out of the active root
-|-- .env.example       Environment variable template
-|-- docker-compose.yml Local PostgreSQL/Redis services
-|-- package.json       Root workspace scripts
-`-- package-lock.json  npm lockfile
+|-- .env.example          Environment variable template
+|-- .env.staging.example  Staging environment variable template
+|-- docker-compose.yml    Local PostgreSQL/Redis services
+|-- package.json          Root workspace scripts
+`-- package-lock.json     npm lockfile
 ```
 
 ## Local Development
@@ -120,6 +121,9 @@ Copy-Item .env.example .env
 ```
 
 Do not commit real secrets, private keys, webhook secrets, or provider credentials. For the complete environment matrix, use [docs/OPERATIONS_ENVIRONMENT.md](docs/OPERATIONS_ENVIRONMENT.md). Local-only secrets may also be required by the backend workspace depending on the flow being tested.
+
+For staging planning, use [.env.staging.example](.env.staging.example) together
+with [docs/STAGING_ENVIRONMENT.md](docs/STAGING_ENVIRONMENT.md).
 
 ### Start Local Services
 
@@ -252,6 +256,11 @@ Read [docs/SOLANA_DEVNET_REHEARSAL.md](docs/SOLANA_DEVNET_REHEARSAL.md) first. T
 Review these before production deployment or external partner testing:
 
 - [docs/OPERATIONS_ENVIRONMENT.md](docs/OPERATIONS_ENVIRONMENT.md)
+- [docs/STAGING_ENVIRONMENT.md](docs/STAGING_ENVIRONMENT.md)
+- [docs/STAGING_RELEASE_REHEARSAL.md](docs/STAGING_RELEASE_REHEARSAL.md)
+- [docs/STAGING_QA_FIXTURES.md](docs/STAGING_QA_FIXTURES.md)
+- [docs/CI_RELEASE_GATES.md](docs/CI_RELEASE_GATES.md)
+- [docs/OPS_AUDIT_RETENTION_POLICY.md](docs/OPS_AUDIT_RETENTION_POLICY.md)
 - [docs/DB_MIGRATION_STRATEGY.md](docs/DB_MIGRATION_STRATEGY.md)
 - [docs/OBSERVABILITY_RUNBOOK.md](docs/OBSERVABILITY_RUNBOOK.md)
 - [docs/LOCAL_INTEGRATION_VERIFICATION.md](docs/LOCAL_INTEGRATION_VERIFICATION.md)
