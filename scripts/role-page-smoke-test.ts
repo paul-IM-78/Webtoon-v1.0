@@ -247,18 +247,14 @@ async function newCdpTab() {
 
 async function navigate(client: CdpClient, path: string) {
   const url = `${FRONTEND_URL}${path}`;
-  const loaded = client.waitForEvent('Page.loadEventFired');
   await client.send('Page.navigate', { url });
-  await loaded;
-  if (await waitForPath(client, path, 5_000)) return;
+  if (await waitForPath(client, path, 10_000)) return;
 
-  const assigned = client.waitForEvent('Page.loadEventFired');
   await client.send('Runtime.evaluate', {
     expression: `window.location.assign(${JSON.stringify(url)})`,
   });
-  await assigned;
   assert(
-    await waitForPath(client, path, 5_000),
+    await waitForPath(client, path, 10_000),
     `Navigation did not reach ${path}.`,
   );
 }
@@ -266,14 +262,18 @@ async function navigate(client: CdpClient, path: string) {
 async function waitForPath(client: CdpClient, path: string, timeoutMs: number) {
   const startedAt = Date.now();
   while (Date.now() - startedAt < timeoutMs) {
-    const result = await client.send<{ result: { value: string } }>(
-      'Runtime.evaluate',
-      {
-        expression: 'window.location.pathname',
-        returnByValue: true,
-      },
-    );
-    if (result.result.value === path) return true;
+    try {
+      const result = await client.send<{ result: { value: string } }>(
+        'Runtime.evaluate',
+        {
+          expression: 'window.location.pathname',
+          returnByValue: true,
+        },
+      );
+      if (result.result.value === path) return true;
+    } catch {
+      // The execution context can briefly disappear during navigation.
+    }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   return false;
@@ -335,9 +335,9 @@ async function setSession(client: CdpClient, session: AuthSession | null) {
     session ? Boolean(stored.result.value) : stored.result.value === null,
     `Failed to ${session ? 'store' : 'clear'} smoke auth session.`,
   );
-  const reloaded = client.waitForEvent('Page.loadEventFired');
-  await client.send('Page.reload', { ignoreCache: true });
-  await reloaded;
+  await client.send('Runtime.evaluate', {
+    expression: 'window.dispatchEvent(new Event("ktoon-auth-change"))',
+  });
 }
 
 async function assertRoute(
