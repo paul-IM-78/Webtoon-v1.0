@@ -7,14 +7,15 @@ global webtoon platform.
 
 ## Candidate
 
-- Commit: `ba3d2ec`
+- Commit: `a7c82bb`
 - Branch: `main`
 - Remote: `origin/main`
-- Commit message: `chore: add staging rehearsal automation`
+- Latest pushed commit message: `docs: record staging release evidence status`
 
 ## Completed Locally
 
 - Staging automation changes were committed and pushed to GitHub.
+- GitHub REST dispatch helper was added as `npm run staging:dispatch`.
 - `npm run staging:preflight` passed against the local API using local-safe
   placeholder credentials.
 - `npm run staging:fixtures` refused to run without
@@ -27,6 +28,9 @@ global webtoon platform.
   - `npm run build -w apps/frontend`
   - `npm run lint -w apps/frontend`
   - `npm run test:e2e:ci` on alternate ports `3100/4100`
+- `npm run db:migrate:status` completed locally.
+- `npm run staging:dispatch` was attempted and stopped safely with
+  `Missing GITHUB_TOKEN`.
 
 ## Staging Execution Status
 
@@ -34,14 +38,30 @@ Actual staging deployment rehearsal has not been executed from this workstation.
 
 Blocking items:
 
-- `gh` CLI is not installed, so GitHub Actions `workflow_dispatch` cannot be
-  triggered from the local command line.
-- `GH_TOKEN` / `GITHUB_TOKEN` is not set, so the GitHub REST API cannot be used
-  to trigger the manual workflow either.
+- `gh` CLI is not installed.
+- `GITHUB_TOKEN` is not set, so the GitHub REST API dispatch script cannot
+  trigger the manual workflow from this workstation yet.
 - `STAGING_FRONTEND_URL` and `STAGING_API_BASE_URL` are not set locally.
+- `STAGING_DATABASE_URL` / staging `DATABASE_URL` is not set locally, so staging
+  migration deploy cannot be executed from this workstation.
+- `AWS_ACCESS_KEY_ID` and `AWS_PROFILE` are not set locally, so Terraform/AWS
+  staging infrastructure cannot be applied or inspected from this workstation.
 - `.env.staging.example` still contains placeholder values by design.
 - Deployment platform secrets cannot be inspected or configured from this
   repository checkout.
+
+## Staging Deployment Target
+
+Repository infrastructure currently points toward AWS:
+
+- API/runtime: ECS Fargate behind ALB
+- Database: Aurora PostgreSQL
+- Queue/cache: ElastiCache Redis
+- Object storage/CDN: S3 with CloudFront OAC
+- Region default: `ap-northeast-2`
+
+The Terraform file still needs an encoding/comment cleanup pass before it
+should be treated as an operator-facing source of truth.
 
 ## Manual GitHub Actions Dispatch
 
@@ -61,6 +81,17 @@ The manual job runs:
 npm run staging:preflight
 npm run staging:fixtures # only when create_fixtures=true
 npm run staging:rehearsal
+```
+
+Alternatively, after a GitHub token and real staging URLs are available, dispatch
+from the command line:
+
+```powershell
+$env:GITHUB_TOKEN="<github-token-with-actions-write>"
+$env:STAGING_FRONTEND_URL="https://staging.example.com"
+$env:STAGING_API_BASE_URL="https://staging-api.example.com/api/v1"
+$env:STAGING_CREATE_FIXTURES="true"
+npm run staging:dispatch
 ```
 
 ## Evidence To Capture After Real Staging Run

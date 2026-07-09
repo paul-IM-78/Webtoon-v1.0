@@ -21,6 +21,7 @@
     "verify:local:preflight": "tsx scripts/local-integration-check.ts",
     "verify:local": "tsx scripts/local-integration-check.ts --smoke",
     "exchange-rate:rehearsal": "tsx scripts/exchange-rate-rehearsal.ts",
+    "staging:dispatch": "tsx scripts/staging-dispatch.ts",
     "staging:fixtures": "tsx scripts/staging-fixtures.ts",
     "staging:preflight": "tsx scripts/staging-preflight.ts",
     "staging:rehearsal": "tsx scripts/staging-rehearsal.ts",
