@@ -27,6 +27,8 @@ lint_output.txt
 lint_report*.json
 uploads/
 apps/backend/uploads/
+playwright-report/
+test-results/
 
 # Build/typecheck caches
 *.tsbuildinfo

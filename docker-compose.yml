@@ -37,6 +37,43 @@ services:
     volumes:
       - redisdata:/data
 
+  minio:
+    image: minio/minio:latest
+    container_name: ktoon-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    ports:
+      - "${MINIO_API_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-ktoon_minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-ktoon_minio_secret}
+    volumes:
+      - miniodata:/data
+
+  minio-init:
+    image: minio/mc:latest
+    container_name: ktoon-minio-init
+    depends_on:
+      - minio
+    restart: "no"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-ktoon_minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-ktoon_minio_secret}
+      MINIO_BUCKET: ${MINIO_BUCKET:-ktoon-episodes}
+    entrypoint: >
+      /bin/sh -c "
+      until mc alias set ktoon http://minio:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD; do
+        echo 'Waiting for MinIO...';
+        sleep 2;
+      done &&
+      mc mb -p ktoon/$$MINIO_BUCKET || true &&
+      mc anonymous set download ktoon/$$MINIO_BUCKET &&
+      printf '%s' '<CORSConfiguration><CORSRule><AllowedOrigin>*</AllowedOrigin><AllowedMethod>GET</AllowedMethod><AllowedMethod>HEAD</AllowedMethod><AllowedMethod>PUT</AllowedMethod><AllowedHeader>*</AllowedHeader><ExposeHeader>ETag</ExposeHeader><MaxAgeSeconds>3000</MaxAgeSeconds></CORSRule></CORSConfiguration>' > /tmp/cors.xml &&
+      mc cors set ktoon/$$MINIO_BUCKET /tmp/cors.xml || echo 'WARN: MinIO CORS setup skipped; verify browser PUT CORS separately.'
+      "
+
 volumes:
   pgdata:
   redisdata:
+  miniodata:

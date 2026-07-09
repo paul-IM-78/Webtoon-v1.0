@@ -225,7 +225,7 @@ export default function ArtistEpisodeListPage({ params }: EpisodeListProps) {
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <Link
-                        href={`/viewer/${episode.id}`}
+                        href={`/viewer/${episode.id}?seriesId=${seriesId}`}
                         className="inline-flex items-center justify-center gap-2 rounded-md border border-white/10 px-3 py-2 text-sm font-bold text-white/70 transition hover:border-primary/40 hover:text-white"
                       >
                         <Eye className="h-4 w-4" />

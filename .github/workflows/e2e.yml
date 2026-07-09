@@ -1,0 +1,89 @@
+name: K-TOON E2E
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  playwright:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ktoon_admin
+          POSTGRES_PASSWORD: ktoon_secret
+          POSTGRES_DB: ktoon_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ktoon_admin -d ktoon_dev"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      NODE_ENV: test
+      AUTH_TOKEN_SECRET: ci-auth-token-secret-change-per-environment
+      DATABASE_URL: postgresql://ktoon_admin:ktoon_secret@localhost:5432/ktoon_dev?schema=public
+      SHADOW_DATABASE_URL: postgresql://ktoon_admin:ktoon_secret@localhost:5432/ktoon_shadow?schema=public
+      REDIS_HOST: localhost
+      REDIS_PORT: 6379
+      BACKEND_PORT: 4000
+      FRONTEND_PORT: 3000
+      API_BASE_URL: http://localhost:4000/api/v1
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:4000/api/v1
+      FRONTEND_URL: http://localhost:3000
+      CORS_ORIGIN: http://localhost:3000
+      SOLANA_SIMULATION: "true"
+      SOLANA_RPC_URL: https://api.devnet.solana.com
+      SOLANA_COMMITMENT: confirmed
+      PAYMENT_SUCCESS_URL: http://localhost:3000/mypage?payment=success
+      PAYMENT_CANCEL_URL: http://localhost:3000/mypage?payment=cancel
+      PAYMENT_CURRENCY: usd
+      EXCHANGE_RATE_SYNC_ENABLED: "false"
+      EXCHANGE_RATE_HEALTH_ALLOW_STALE: "true"
+      OBJECT_STORAGE_PROVIDER: local
+      UPLOADS_DIR: uploads
+      PUBLIC_BACKEND_URL: http://localhost:4000
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright E2E
+        run: npm run test:e2e:ci
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/playwright/
+          if-no-files-found: ignore

@@ -14,6 +14,8 @@
     "db:seed": "prisma db seed",
     "db:prepare:local": "tsx scripts/local-db-prepare.ts",
     "test:permissions": "npm test -w apps/backend -- --runTestsByPath test/controller-permissions.spec.ts",
+    "test:e2e": "playwright test",
+    "test:e2e:ci": "tsx scripts/playwright-e2e-ci.ts",
     "test:role-pages": "tsx scripts/role-page-smoke-test.ts",
     "test:role-pages:ci": "tsx scripts/role-page-smoke-ci.ts",
     "verify:local:preflight": "tsx scripts/local-integration-check.ts",
@@ -21,12 +23,14 @@
     "solana:devnet:rehearsal": "tsx scripts/solana-devnet-rehearsal.ts",
     "solana:devnet:prepare": "tsx scripts/solana-devnet-prepare.ts",
     "stripe:webhook:rehearsal": "tsx scripts/stripe-webhook-rehearsal.ts",
+    "storage:rehearsal": "tsx scripts/storage-rehearsal.ts",
     "install:all": "npm install"
   },
   "workspaces": [
     "apps/*"
   ],
   "devDependencies": {
+    "@playwright/test": "^1.61.1",
     "@prisma/adapter-pg": "^7.7.0",
     "@prisma/client": "^7.7.0",
     "@types/pg": "^8.15.6",

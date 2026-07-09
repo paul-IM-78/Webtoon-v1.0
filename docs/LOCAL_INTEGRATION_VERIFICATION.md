@@ -51,6 +51,16 @@ S3_SECRET_ACCESS_KEY=replace-me
 S3_PUBLIC_BASE_URL=https://cdn.example.com
 ```
 
+Run the storage switch rehearsal before enabling object storage for a shared
+environment:
+
+```powershell
+npm run storage:rehearsal
+```
+
+See [STORAGE_REHEARSAL.md](./STORAGE_REHEARSAL.md) for dry-run, write, public
+URL, and registration modes.
+
 If local exchange-rate seed data is intentionally stale during development,
 `EXCHANGE_RATE_HEALTH_ALLOW_STALE=true` keeps `/health` focused on service
 connectivity. Do not enable this flag in production.

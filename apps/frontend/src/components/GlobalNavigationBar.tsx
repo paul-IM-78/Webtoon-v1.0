@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   Search,
   Globe,
@@ -28,6 +29,7 @@ export default function GlobalNavigationBar({
 }: GNBProps) {
   const { locale, setLocale, t } = useI18n();
   const { session, isAuthenticated } = useAuthSession();
+  const pathname = usePathname();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isLangOpen, setIsLangOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -35,33 +37,45 @@ export default function GlobalNavigationBar({
   const effectiveBalance = Number(session?.user.ktnBalance ?? ktnBalance);
   const selectedLang =
     localeOptions.find((option) => option.code === locale) ?? localeOptions[0];
-  const navItems = [
-    { label: t("nav.popular"), href: "#" },
-    { label: t("nav.new"), href: "#" },
-    { label: t("nav.genre"), href: "#" },
-    { label: t("nav.pricing"), href: "#" },
-  ];
-  const roleNavItems = [
-    ...(effectiveIsLoggedIn
-      ? [{ label: t("nav.dashboard"), href: "/dashboard" }]
-      : []),
-    ...(canAccessPage(session, "artistWorkbench")
-      ? [{ label: "Artist Studio", href: "/artist/workbench" }]
-      : []),
-    ...(canAccessPage(session, "agencyWorkbench")
-      ? [{ label: "Agency Studio", href: "/agency/workbench" }]
-      : []),
-    ...(canAccessPage(session, "settlement")
-      ? [{ label: t("nav.settlement"), href: "/settlement" }]
-      : []),
-    ...(canAccessPage(session, "adminOps")
-      ? [
-          { label: t("nav.ops"), href: "/admin/ops" },
-          { label: "Publication Review", href: "/admin/publication-requests" },
-        ]
-      : []),
-  ];
-  const allNavItems = [...navItems, ...roleNavItems];
+  const navItems = useMemo(
+    () => [
+      { label: t("nav.popular"), href: "/webtoons?sort=popular" },
+      { label: t("nav.new"), href: "/webtoons?sort=new" },
+      { label: t("nav.genre"), href: "/webtoons" },
+      { label: t("nav.pricing"), href: "/wallet" },
+    ],
+    [t],
+  );
+  const roleNavItems = useMemo(
+    () => [
+      ...(effectiveIsLoggedIn
+        ? [{ label: t("nav.dashboard"), href: "/dashboard" }]
+        : []),
+      ...(canAccessPage(session, "artistWorkbench")
+        ? [{ label: "Artist Studio", href: "/artist/workbench" }]
+        : []),
+      ...(canAccessPage(session, "agencyWorkbench")
+        ? [{ label: "Agency Studio", href: "/agency/workbench" }]
+        : []),
+      ...(canAccessPage(session, "settlement")
+        ? [{ label: t("nav.settlement"), href: "/settlement" }]
+        : []),
+      ...(canAccessPage(session, "adminOps")
+        ? [
+            { label: t("nav.ops"), href: "/admin/ops" },
+            {
+              label: "Publication Review",
+              href: "/admin/publication-requests",
+            },
+          ]
+        : []),
+    ],
+    [effectiveIsLoggedIn, session, t],
+  );
+  const allNavItems = useMemo(
+    () => [...navItems, ...roleNavItems],
+    [navItems, roleNavItems],
+  );
 
   const scrollToSearchPanel = () => {
     const panel = document.getElementById("search-panel");
@@ -72,6 +86,39 @@ export default function GlobalNavigationBar({
     }
   };
 
+  const toggleMobileMenu = () => {
+    setIsMobileMenuOpen((current) => !current);
+    setIsLangOpen(false);
+    setIsSearchOpen(false);
+  };
+
+  const toggleSearch = () => {
+    setIsSearchOpen((current) => !current);
+    setIsMobileMenuOpen(false);
+    setIsLangOpen(false);
+  };
+
+  const toggleLanguageMenu = () => {
+    setIsLangOpen((current) => !current);
+    setIsMobileMenuOpen(false);
+  };
+
+  const closeOverlays = () => {
+    setIsMobileMenuOpen(false);
+    setIsSearchOpen(false);
+    setIsLangOpen(false);
+  };
+
+  const scheduleCloseOverlays = () => {
+    window.setTimeout(closeOverlays, 0);
+  };
+
+  const isActiveHref = (href: string) => {
+    const [path] = href.split("?");
+    if (path === "/") return pathname === "/";
+    return pathname === path || pathname.startsWith(`${path}/`);
+  };
+
   return (
     <header className="fixed top-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-xl border-b border-white/5">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -79,9 +126,11 @@ export default function GlobalNavigationBar({
           <div className="flex items-center gap-3">
             <button
               type="button"
-              className="lg:hidden p-2 text-muted hover:text-foreground"
-              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              className="lg:hidden inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-muted transition hover:border-white/20 hover:text-foreground"
+              onClick={toggleMobileMenu}
               aria-label="Menu"
+              aria-controls="mobile-gnb"
+              aria-expanded={isMobileMenuOpen}
             >
               {isMobileMenuOpen ? (
                 <X className="w-5 h-5" />
@@ -90,7 +139,11 @@ export default function GlobalNavigationBar({
               )}
             </button>
 
-            <Link href="/" className="flex items-center gap-2 group">
+            <Link
+              href="/"
+              className="flex items-center gap-2 group"
+              onClick={scheduleCloseOverlays}
+            >
               <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-secondary flex items-center justify-center">
                 <span className="text-white font-black text-sm">K</span>
               </div>
@@ -102,14 +155,23 @@ export default function GlobalNavigationBar({
 
             <nav className="hidden lg:flex items-center ml-8 gap-6">
               {allNavItems.map((item) => (
-                <a
+                <Link
                   key={`${item.href}-${item.label}`}
                   href={item.href}
-                  className="text-sm font-medium text-muted hover:text-foreground transition-colors relative group"
+                  aria-current={isActiveHref(item.href) ? "page" : undefined}
+                  className={`relative text-sm font-medium transition-colors group ${
+                    isActiveHref(item.href)
+                      ? "text-foreground"
+                      : "text-muted hover:text-foreground"
+                  }`}
                 >
                   {item.label}
-                  <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-primary group-hover:w-full transition-all duration-300" />
-                </a>
+                  <span
+                    className={`absolute -bottom-1 left-0 h-0.5 bg-primary transition-all duration-300 ${
+                      isActiveHref(item.href) ? "w-full" : "w-0 group-hover:w-full"
+                    }`}
+                  />
+                </Link>
               ))}
             </nav>
           </div>
@@ -136,9 +198,10 @@ export default function GlobalNavigationBar({
 
             <button
               type="button"
-              className="lg:hidden p-2 text-muted hover:text-foreground"
-              onClick={() => setIsSearchOpen(!isSearchOpen)}
+              className="lg:hidden inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-muted transition hover:border-white/20 hover:text-foreground"
+              onClick={toggleSearch}
               aria-label="Search"
+              aria-expanded={isSearchOpen}
             >
               <Search className="w-5 h-5" />
             </button>
@@ -146,8 +209,9 @@ export default function GlobalNavigationBar({
             <div className="relative hidden sm:block">
               <button
                 type="button"
-                onClick={() => setIsLangOpen(!isLangOpen)}
+                onClick={toggleLanguageMenu}
                 className="flex items-center gap-1.5 px-3 py-2 text-sm text-muted hover:text-foreground bg-surface rounded-full border border-white/5 hover:border-white/10 transition-colors"
+                aria-expanded={isLangOpen}
               >
                 <Globe className="w-4 h-4" />
                 <span className="text-xs font-medium">
@@ -204,7 +268,7 @@ export default function GlobalNavigationBar({
                   href="/wallet"
                   className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-2 text-sm font-semibold text-white/70 transition hover:border-primary/40 hover:text-white"
                 >
-                  Wallet
+                  {t("nav.connectWallet")}
                 </a>
 
                 <a
@@ -217,18 +281,22 @@ export default function GlobalNavigationBar({
               </div>
             ) : (
               <div className="flex items-center gap-2">
-                <button className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-muted hover:text-foreground border border-white/10 hover:border-white/20 rounded-full transition-colors">
-                  {t("nav.login")}
-                </button>
-                <a
+                <Link
                   href="/wallet"
-                  className="flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-primary to-primary-light hover:from-primary-dark hover:to-primary rounded-full transition-all shadow-lg shadow-primary/20 hover:shadow-primary/30"
+                  className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-muted hover:text-foreground border border-white/10 hover:border-white/20 rounded-full transition-colors"
+                >
+                  {t("nav.login")}
+                </Link>
+                <Link
+                  href="/wallet"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-r from-primary to-primary-light text-white shadow-lg shadow-primary/20 transition-all hover:from-primary-dark hover:to-primary hover:shadow-primary/30 sm:h-auto sm:w-auto sm:px-4 sm:py-2"
+                  aria-label={t("nav.connectWallet")}
                 >
                   <Wallet className="w-4 h-4" />
                   <span className="hidden sm:inline">
                     {t("nav.connectWallet")}
                   </span>
-                </a>
+                </Link>
               </div>
             )}
           </div>
@@ -236,35 +304,117 @@ export default function GlobalNavigationBar({
       </div>
 
       {isMobileMenuOpen && (
-        <div className="lg:hidden bg-surface/95 backdrop-blur-xl border-t border-white/5">
-          <nav className="flex flex-col px-4 py-3 gap-1">
-            {allNavItems.map((item) => (
-              <a
-                key={`${item.href}-${item.label}`}
-                href={item.href}
-                className="px-4 py-3 text-sm font-medium text-muted hover:text-foreground hover:bg-white/5 rounded-lg transition-colors"
-              >
-                {item.label}
-              </a>
-            ))}
-            {effectiveIsLoggedIn && (
-              <a
-                href="/wallet"
-                className="px-4 py-3 text-sm font-medium text-muted hover:text-foreground hover:bg-white/5 rounded-lg transition-colors"
-              >
-                Wallet
-              </a>
+        <div
+          id="mobile-gnb"
+          className="lg:hidden max-h-[calc(100dvh-4rem)] overflow-y-auto bg-surface/95 backdrop-blur-xl border-t border-white/5 shadow-2xl"
+        >
+          <nav className="flex flex-col px-4 py-4 gap-2">
+            <Link
+              href="/webtoons"
+              onClick={scheduleCloseOverlays}
+              className="mb-2 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-semibold text-foreground transition hover:border-primary/40"
+            >
+              <Search className="h-4 w-4 text-primary" />
+              <span>{t("nav.searchPlaceholder")}</span>
+            </Link>
+
+            <div className="grid grid-cols-2 gap-2">
+              {navItems.map((item) => {
+                const isActive = isActiveHref(item.href);
+                return (
+                  <Link
+                    key={`${item.href}-${item.label}`}
+                    href={item.href}
+                    onClick={scheduleCloseOverlays}
+                    aria-current={isActive ? "page" : undefined}
+                    className={`rounded-xl border px-4 py-3 text-sm font-semibold transition ${
+                      isActive
+                        ? "border-primary/50 bg-primary/10 text-primary"
+                        : "border-white/10 bg-white/[0.03] text-muted hover:border-white/20 hover:text-foreground"
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </div>
+
+            {roleNavItems.length > 0 && (
+              <div className="mt-3 space-y-2 border-t border-white/5 pt-3">
+                {roleNavItems.map((item) => {
+                  const isActive = isActiveHref(item.href);
+                  return (
+                    <Link
+                      key={`${item.href}-${item.label}`}
+                      href={item.href}
+                      onClick={scheduleCloseOverlays}
+                      aria-current={isActive ? "page" : undefined}
+                      className={`flex items-center justify-between rounded-xl border px-4 py-3 text-sm font-semibold transition ${
+                        isActive
+                          ? "border-primary/50 bg-primary/10 text-primary"
+                          : "border-white/10 bg-white/[0.03] text-muted hover:border-white/20 hover:text-foreground"
+                      }`}
+                    >
+                      {item.label}
+                      <ChevronDown className="-rotate-90 h-4 w-4 opacity-60" />
+                    </Link>
+                  );
+                })}
+              </div>
             )}
-            <div className="flex items-center gap-2 px-4 py-3 mt-1 border-t border-white/5">
+
+            <div className="mt-3 grid grid-cols-2 gap-2 border-t border-white/5 pt-3">
+              {effectiveIsLoggedIn ? (
+                <>
+                  <Link
+                    href="/mypage"
+                    onClick={scheduleCloseOverlays}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm font-semibold text-muted transition hover:border-white/20 hover:text-foreground"
+                  >
+                    <User className="h-4 w-4" />
+                    {t("nav.myPage")}
+                  </Link>
+                  <Link
+                    href="/wallet"
+                    onClick={scheduleCloseOverlays}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-primary-light px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-primary/20"
+                  >
+                    <Wallet className="h-4 w-4" />
+                    {t("nav.connectWallet")}
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Link
+                    href="/wallet"
+                    onClick={scheduleCloseOverlays}
+                    className="inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm font-semibold text-muted transition hover:border-white/20 hover:text-foreground"
+                  >
+                    {t("nav.login")}
+                  </Link>
+                  <Link
+                    href="/wallet"
+                    onClick={scheduleCloseOverlays}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-primary-light px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-primary/20"
+                  >
+                    <Wallet className="h-4 w-4" />
+                    {t("nav.connectWallet")}
+                  </Link>
+                </>
+              )}
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/5 pt-3">
+              <Globe className="h-4 w-4 text-muted" aria-hidden="true" />
               {localeOptions.map((lang) => (
                 <button
                   key={lang.code}
                   type="button"
                   onClick={() => setLocale(lang.code)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-full transition-colors ${
+                  className={`min-w-14 rounded-full px-3 py-2 text-xs font-semibold transition-colors ${
                     locale === lang.code
                       ? "bg-primary text-white"
-                      : "bg-surface-light text-muted"
+                      : "bg-white/5 text-muted hover:bg-white/10 hover:text-foreground"
                   }`}
                 >
                   {lang.flag} {lang.shortLabel}

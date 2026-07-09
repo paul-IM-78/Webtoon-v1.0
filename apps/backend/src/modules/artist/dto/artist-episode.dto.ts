@@ -18,7 +18,7 @@ import { Type } from 'class-transformer';
 import { EpisodeAccessType } from '@prisma/client';
 
 export class ArtistEpisodeImageDto {
-  @IsUrl({ require_protocol: true })
+  @IsUrl({ require_protocol: true, require_tld: false })
   @MaxLength(700)
   url!: string;
 
@@ -159,7 +159,7 @@ export class CreateEpisodeUploadIntentDto {
 }
 
 export class RegisterEpisodeUploadedImageDto {
-  @IsUrl({ require_protocol: true })
+  @IsUrl({ require_protocol: true, require_tld: false })
   @MaxLength(700)
   url!: string;
 
