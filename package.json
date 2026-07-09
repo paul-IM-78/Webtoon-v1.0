@@ -20,6 +20,7 @@
     "test:role-pages:ci": "tsx scripts/role-page-smoke-ci.ts",
     "verify:local:preflight": "tsx scripts/local-integration-check.ts",
     "verify:local": "tsx scripts/local-integration-check.ts --smoke",
+    "exchange-rate:rehearsal": "tsx scripts/exchange-rate-rehearsal.ts",
     "solana:devnet:rehearsal": "tsx scripts/solana-devnet-rehearsal.ts",
     "solana:devnet:prepare": "tsx scripts/solana-devnet-prepare.ts",
     "stripe:webhook:rehearsal": "tsx scripts/stripe-webhook-rehearsal.ts",

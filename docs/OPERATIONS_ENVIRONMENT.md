@@ -195,3 +195,44 @@ docker compose down -v
 - 운영 인증 사용자 ID 연결: 지갑 서명 인증 후 발급되는 Bearer 토큰과 `/me` API 기준으로 전환 완료. 운영에서는 `AUTH_TOKEN_SECRET`을 반드시 교체한다.
 - Solana payer key 보관 방식: 배포 플랫폼 secret store 또는 KMS 연동 필요
 - 로그/메트릭/알림: 결제, 정산, 환율, Solana 전송 실패에 대한 관측 체계 필요
+
+## 9. Exchange-Rate Health Policy
+
+`/api/v1/health` reports `dependencies.exchangeRate.status=degraded` when the
+latest KTN exchange-rate row is older than `EXCHANGE_RATE_STALE_AFTER_SECONDS`.
+
+Environment policy:
+
+- Local/dev: `EXCHANGE_RATE_HEALTH_ALLOW_STALE=true` is allowed when stale seed
+  data should not block service connectivity checks.
+- Staging/production: keep `EXCHANGE_RATE_HEALTH_ALLOW_STALE=false`.
+- Staging/production: `EXCHANGE_RATE_SYNC_ENABLED=true` must be paired with a
+  working CoinGecko configuration or another approved sync provider.
+
+Rehearsal:
+
+```powershell
+npm run exchange-rate:rehearsal
+```
+
+Localhost defaults to `EXCHANGE_RATE_REHEARSAL_MODE=record-local`, which records
+a fresh local sample rate and verifies `/health` returns an OK exchange-rate
+dependency. For staging/provider verification:
+
+```powershell
+$env:EXCHANGE_RATE_REHEARSAL_MODE="sync"
+npm run exchange-rate:rehearsal
+```
+
+## 10. Solana Token-Issuance Deferral
+
+Until KTN mint/token issuance is completed, the Solana devnet release gate is
+explicitly deferred:
+
+- `KTN_MINT_ADDRESS` may remain empty.
+- `NEXT_PUBLIC_KTN_MINT_ADDRESS` may remain empty.
+- `npm run solana:devnet:prepare` and `npm run solana:devnet:rehearsal` are not
+  release blockers before token issuance.
+
+After issuance, provide the mint address, fund the devnet payer, and re-enable
+both Solana rehearsal commands as release gates.

@@ -127,3 +127,35 @@ Remaining release risk:
   be marked as fully closed.
 - Older comments and less frequently visited i18n keys still need a final
   mojibake sweep.
+
+## 2026-07-09 Solana-deferred QA update
+
+Completed release gates outside token issuance:
+
+- `npm run test:e2e:ci` passed with DB prepare, backend/frontend build, managed
+  server startup, and Playwright E2E.
+- `npm run storage:rehearsal` passed in local dry-run mode.
+- `npm run stripe:webhook:rehearsal` passed against the local API.
+- `npm run exchange-rate:rehearsal` is now the required recovery check when
+  `/health` is degraded only because `exchangeRate.stale=true`.
+
+Deferred until KTN token issuance:
+
+- `npm run solana:devnet:prepare`
+- `npm run solana:devnet:rehearsal`
+
+Reason: KTN mint has not been issued yet, so `KTN_MINT_ADDRESS` is intentionally
+empty. Devnet payer funding also depends on faucet availability and should be
+retried after the mint/token plan is finalized.
+
+Updated non-Solana Go/No-Go order:
+
+1. `docker compose up -d`
+2. `npm run db:prepare:local`
+3. `node -e "const fs=require('fs'); const yaml=require('js-yaml'); yaml.load(fs.readFileSync('openapi_spec.yaml','utf8')); console.log('openapi ok')"`
+4. `npm run test:permissions`
+5. `npm run test:e2e:ci`
+6. `npm run exchange-rate:rehearsal`
+7. `npm run storage:rehearsal`
+8. `npm run stripe:webhook:rehearsal`
+9. Manual browser QA for USER, ARTIST, AGENCY_ADMIN, and SUPER_ADMIN.

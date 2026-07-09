@@ -91,3 +91,23 @@ Invoke-RestMethod http://localhost:4000/api/v1/metrics
 - API base URL, dev user fallback 제거와 함께 운영 인증 사용자 ID를 로그 context에 포함한다.
 - DB migration 상태와 pending migration 확인을 health에 추가한다.
 - OpenTelemetry trace exporter를 붙여 requestId와 traceId를 함께 전파한다.
+
+## 7. Exchange-Rate Stale Response
+
+When `/api/v1/health` is degraded only because
+`dependencies.exchangeRate.details.stale=true`:
+
+1. Check `GET /api/v1/exchange-rate/sync/status`.
+2. For local/dev, run `npm run exchange-rate:rehearsal` to record a fresh local
+   sample rate and verify health recovery.
+3. For staging/production, run:
+
+   ```powershell
+   $env:EXCHANGE_RATE_REHEARSAL_MODE="sync"
+   npm run exchange-rate:rehearsal
+   ```
+
+4. If provider sync fails, check `KTN_COINGECKO_ID`, `COINGECKO_API_KEY`,
+   provider rate limits, and `EXCHANGE_RATE_FETCH_TIMEOUT_MS`.
+5. In production, do not use `EXCHANGE_RATE_HEALTH_ALLOW_STALE=true`; stale
+   exchange-rate health should remain visible to alerting.

@@ -65,6 +65,20 @@ If local exchange-rate seed data is intentionally stale during development,
 `EXCHANGE_RATE_HEALTH_ALLOW_STALE=true` keeps `/health` focused on service
 connectivity. Do not enable this flag in production.
 
+To actively clear local stale exchange-rate health, run:
+
+```powershell
+npm run exchange-rate:rehearsal
+```
+
+On localhost the rehearsal records a fresh local KTN rate by default. For a
+shared staging environment, use the provider sync path instead:
+
+```powershell
+$env:EXCHANGE_RATE_REHEARSAL_MODE="sync"
+npm run exchange-rate:rehearsal
+```
+
 ## First-Time Setup
 
 ```powershell
@@ -111,6 +125,8 @@ npm run verify:local
 - PostgreSQL connectivity through `DATABASE_URL`.
 - Redis TCP connectivity through `REDIS_HOST` and `REDIS_PORT`.
 - Backend health at `API_BASE_URL/health`.
+- Exchange-rate rehearsal with `npm run exchange-rate:rehearsal` when health is
+  degraded only because the seeded rate is stale.
 - Frontend wallet route at `FRONTEND_URL/wallet`.
 
 If any required service fails, the script exits with status `1` and prints the
