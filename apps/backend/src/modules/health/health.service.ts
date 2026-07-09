@@ -99,9 +99,12 @@ export class HealthService {
   private async checkExchangeRate(): Promise<DependencyHealth> {
     return this.measure(async () => {
       const status = await this.exchangeRateService.getSyncStatus();
+      const allowStale =
+        process.env.EXCHANGE_RATE_HEALTH_ALLOW_STALE === 'true' &&
+        process.env.NODE_ENV !== 'production';
       return {
-        status: status.stale ? ('degraded' as const) : ('ok' as const),
-        details: status,
+        status: status.stale && !allowStale ? ('degraded' as const) : ('ok' as const),
+        details: { ...status, staleAllowed: allowStale },
       };
     });
   }

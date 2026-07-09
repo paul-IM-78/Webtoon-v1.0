@@ -188,8 +188,15 @@ export default function AdminPublicationRequestsPage() {
                         </div>
                       )}
                     </div>
-                    {request.status === "PENDING" && (
-                      <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-2">
+                      <Link
+                        href={`/admin/publication-requests/${request.id}`}
+                        className="rounded-md border border-white/10 px-3 py-2 text-sm font-bold text-white/70 transition hover:border-primary/40 hover:text-white"
+                      >
+                        Details
+                      </Link>
+                      {request.status === "PENDING" && (
+                        <>
                         <button
                           type="button"
                           onClick={() => void approve(request.id)}
@@ -204,8 +211,9 @@ export default function AdminPublicationRequestsPage() {
                         >
                           Reject
                         </button>
-                      </div>
-                    )}
+                        </>
+                      )}
+                    </div>
                   </div>
                 </article>
               );

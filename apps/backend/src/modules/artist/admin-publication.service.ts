@@ -27,6 +27,37 @@ export class AdminPublicationService {
     return requests.map((request) => this.formatRequest(request));
   }
 
+  async get(requestId: string) {
+    const request = await this.prisma.seriesPublicationRequest.findUnique({
+      where: { id: requestId },
+      include: publicationRequestInclude,
+    });
+    if (!request) throw new NotFoundException('Publication request not found.');
+
+    const auditLogs = await this.prisma.opsAuditLog.findMany({
+      where: {
+        targetType: 'SeriesPublicationRequest',
+        targetId: request.id,
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    });
+
+    return {
+      ...this.formatRequest(request),
+      auditLogs: auditLogs.map((log) => ({
+        id: log.id,
+        actorId: log.actorId,
+        actorEmail: log.actorEmail,
+        action: log.action,
+        before: log.before,
+        after: log.after,
+        metadata: log.metadata,
+        createdAt: log.createdAt.toISOString(),
+      })),
+    };
+  }
+
   async approve(
     reviewer: AuthenticatedUser,
     requestId: string,

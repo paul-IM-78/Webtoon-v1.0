@@ -78,6 +78,17 @@ export interface ArtistManagedEpisode {
   images: ArtistEpisodeImage[];
 }
 
+export interface ArtistEpisodeUploadIntent {
+  provider: "local" | "s3" | "r2" | string;
+  storageKey: string;
+  url: string;
+  uploadUrl: string | null;
+  method: "PUT" | "POST";
+  headers: Record<string, string>;
+  expiresAt: string | null;
+  uploadEndpoint?: string;
+}
+
 export interface ArtistReadinessItem {
   key: string;
   ok: boolean;
@@ -139,6 +150,16 @@ export interface PublicationRequest {
     nickname: string;
     email: string;
   } | null;
+  auditLogs?: Array<{
+    id: string;
+    actorId: string | null;
+    actorEmail: string | null;
+    action: string;
+    before: unknown;
+    after: unknown;
+    metadata: unknown;
+    createdAt: string;
+  }>;
 }
 
 export interface ArtistSeriesListResponse {
@@ -272,7 +293,18 @@ export async function uploadArtistEpisodeImage(
   seriesId: string,
   episodeId: string,
   file: File,
+  onProgress?: (progress: number) => void,
 ) {
+  const intent = await createArtistEpisodeUploadIntent(session, seriesId, episodeId, file);
+
+  if (intent.uploadUrl && intent.method === "PUT") {
+    await uploadFileWithProgress(intent.uploadUrl, file, intent.headers, onProgress);
+    return registerArtistEpisodeUploadedImage(session, seriesId, episodeId, {
+      url: intent.url,
+      storageKey: intent.storageKey,
+    });
+  }
+
   const body = new FormData();
   body.append("file", file);
 
@@ -299,6 +331,69 @@ export async function uploadArtistEpisodeImage(
   return payload.data;
 }
 
+export async function createArtistEpisodeUploadIntent(
+  session: AuthSession,
+  seriesId: string,
+  episodeId: string,
+  file: File,
+) {
+  return fetchArtistApi<ArtistEpisodeUploadIntent>(
+    `/artist/series/${encodeURIComponent(seriesId)}/episodes/${encodeURIComponent(episodeId)}/images/upload-intents`,
+    session,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        filename: file.name,
+        contentType: file.type || "image/jpeg",
+        size: file.size,
+      }),
+    },
+  );
+}
+
+export async function registerArtistEpisodeUploadedImage(
+  session: AuthSession,
+  seriesId: string,
+  episodeId: string,
+  payload: Pick<ArtistEpisodeImage, "url" | "storageKey"> &
+    Partial<Pick<ArtistEpisodeImage, "sortOrder" | "width" | "height">>,
+) {
+  return fetchArtistApi<ArtistManagedEpisode>(
+    `/artist/series/${encodeURIComponent(seriesId)}/episodes/${encodeURIComponent(episodeId)}/images/register`,
+    session,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+function uploadFileWithProgress(
+  url: string,
+  file: File,
+  headers: Record<string, string>,
+  onProgress?: (progress: number) => void,
+) {
+  return new Promise<void>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("PUT", url);
+    Object.entries(headers).forEach(([key, value]) => request.setRequestHeader(key, value));
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress?.(Math.round((event.loaded / event.total) * 100));
+    };
+    request.onload = () => {
+      if (request.status >= 200 && request.status < 300) {
+        onProgress?.(100);
+        resolve();
+      } else {
+        reject(new Error(`Object storage upload failed: ${request.status}`));
+      }
+    };
+    request.onerror = () => reject(new Error("Object storage upload failed."));
+    request.send(file);
+  });
+}
+
 export async function requestArtistPublication(
   session: AuthSession,
   seriesId: string,
@@ -320,6 +415,13 @@ export async function fetchPublicationRequests(
 ) {
   return fetchArtistApi<PublicationRequest[]>(
     `/admin/publication-requests?status=${encodeURIComponent(status)}`,
+    session,
+  );
+}
+
+export async function fetchPublicationRequest(session: AuthSession, requestId: string) {
+  return fetchArtistApi<PublicationRequest>(
+    `/admin/publication-requests/${encodeURIComponent(requestId)}`,
     session,
   );
 }

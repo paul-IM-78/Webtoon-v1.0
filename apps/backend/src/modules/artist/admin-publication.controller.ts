@@ -20,6 +20,12 @@ export class AdminPublicationController {
     return { success: true, data };
   }
 
+  @Get(':requestId')
+  async get(@Param('requestId') requestId: string) {
+    const data = await this.adminPublicationService.get(requestId);
+    return { success: true, data };
+  }
+
   @Post(':requestId/approve')
   async approve(
     @CurrentUser() user: AuthenticatedUser,

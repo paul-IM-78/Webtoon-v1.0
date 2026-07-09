@@ -140,6 +140,53 @@ export class ReplaceArtistEpisodeImagesDto {
   images!: ArtistEpisodeImageDto[];
 }
 
+export class CreateEpisodeUploadIntentDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(220)
+  filename!: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(120)
+  contentType!: string;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  @Max(50 * 1024 * 1024)
+  size?: number;
+}
+
+export class RegisterEpisodeUploadedImageDto {
+  @IsUrl({ require_protocol: true })
+  @MaxLength(700)
+  url!: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(500)
+  storageKey!: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(1000)
+  sortOrder?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(20000)
+  width?: number | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(50000)
+  height?: number | null;
+}
+
 export class RequestPublicationDto {
   @IsOptional()
   @IsString()

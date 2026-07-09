@@ -296,9 +296,9 @@ export default function WalletDashboardPage() {
           <div className="mb-6 rounded-xl border border-amber-400/20 bg-amber-400/10 p-4">
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <div>
-                <p className="text-sm font-bold text-amber-100">개발 계정</p>
+                <p className="text-sm font-bold text-amber-100">Development accounts</p>
                 <p className="mt-1 text-xs text-amber-100/70">
-                  역할별 화면 확인용 세션
+                  Select a local test session for the role you want to verify.
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-2 sm:flex">

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Loader2, Save, Upload } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Loader2, Save, Trash2, Upload } from "lucide-react";
 import type {
   ArtistEpisodePayload,
   ArtistManagedEpisode,
@@ -12,7 +12,7 @@ interface ArtistEpisodeFormProps {
   seriesId: string;
   initialEpisode?: ArtistManagedEpisode;
   onSubmit: (payload: ArtistEpisodePayload, images: ArtistEpisodePayload["images"]) => Promise<void>;
-  onUploadImage?: (file: File) => Promise<ArtistManagedEpisode>;
+  onUploadImage?: (file: File, onProgress?: (progress: number) => void) => Promise<ArtistManagedEpisode>;
 }
 
 interface EpisodeFormState {
@@ -47,10 +47,13 @@ export default function ArtistEpisodeForm({
   const [isSaving, setIsSaving] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+
+  const imageEntries = useMemo(() => parseImageEntries(form.imageUrls), [form.imageUrls]);
 
   const previewUrls = useMemo(
-    () => parseImageUrls(form.imageUrls).slice(0, 3),
-    [form.imageUrls],
+    () => imageEntries.map((image) => image.url).slice(0, 3),
+    [imageEntries],
   );
 
   const setField = <K extends keyof EpisodeFormState>(
@@ -110,8 +113,9 @@ export default function ArtistEpisodeForm({
     setError("");
     setNotice("");
     setIsUploading(true);
+    setUploadProgress(0);
     try {
-      const updated = await onUploadImage(selectedFile);
+      const updated = await onUploadImage(selectedFile, setUploadProgress);
       setForm((current) => ({
         ...current,
         imageUrls: updated.images.map(formatImageEntry).join("\n"),
@@ -123,6 +127,27 @@ export default function ArtistEpisodeForm({
     } finally {
       setIsUploading(false);
     }
+  };
+
+  const setImageEntries = (entries: Array<{ url: string; storageKey: string | null }>) => {
+    setField(
+      "imageUrls",
+      entries
+        .map((image) => (image.storageKey ? `${image.url} | ${image.storageKey}` : image.url))
+        .join("\n"),
+    );
+  };
+
+  const moveImage = (index: number, direction: -1 | 1) => {
+    const nextIndex = index + direction;
+    if (nextIndex < 0 || nextIndex >= imageEntries.length) return;
+    const next = [...imageEntries];
+    [next[index], next[nextIndex]] = [next[nextIndex], next[index]];
+    setImageEntries(next);
+  };
+
+  const removeImage = (index: number) => {
+    setImageEntries(imageEntries.filter((_, itemIndex) => itemIndex !== index));
   };
 
   return (
@@ -256,10 +281,70 @@ export default function ArtistEpisodeForm({
                 {isUploading ? "Uploading" : "Upload image"}
               </button>
             </div>
+            {isUploading && (
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10">
+                <div
+                  className="h-full bg-primary transition-all"
+                  style={{ width: `${Math.max(8, uploadProgress)}%` }}
+                />
+              </div>
+            )}
             <p className="mt-2 text-xs text-white/40">
-              Local storage upload for development. Production can point PUBLIC_BACKEND_URL
-              to the CDN origin without changing the EpisodeImage shape.
+              Upload uses S3/R2 presigned PUT when object storage is configured. Otherwise it falls back to local /uploads.
             </p>
+          </div>
+        )}
+
+        {imageEntries.length > 0 && (
+          <div className="mt-4 overflow-hidden rounded-md border border-white/10">
+            {imageEntries.map((image, index) => (
+              <div
+                key={`${image.url}-${index}`}
+                className="grid gap-3 border-b border-white/5 bg-background/40 p-3 last:border-0 sm:grid-cols-[44px_1fr_auto]"
+              >
+                <div
+                  className="h-14 w-11 rounded-md border border-white/10 bg-cover bg-center"
+                  style={{ backgroundImage: `url("${image.url.replace(/"/g, "%22")}")` }}
+                />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-white">
+                    Page {index + 1}
+                  </p>
+                  <p className="truncate text-xs text-white/45">{image.url}</p>
+                  {image.storageKey && (
+                    <p className="truncate text-xs text-white/30">{image.storageKey}</p>
+                  )}
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => moveImage(index, -1)}
+                    disabled={index === 0}
+                    className={iconButtonClassName}
+                    aria-label="Move image up"
+                  >
+                    <ArrowUp className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => moveImage(index, 1)}
+                    disabled={index === imageEntries.length - 1}
+                    className={iconButtonClassName}
+                    aria-label="Move image down"
+                  >
+                    <ArrowDown className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeImage(index)}
+                    className={iconButtonClassName}
+                    aria-label="Remove image"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         )}
 
@@ -327,10 +412,6 @@ function parseImageEntries(value: string) {
     });
 }
 
-function parseImageUrls(value: string) {
-  return parseImageEntries(value).map((image) => image.url);
-}
-
 function formatImageEntry(image: ArtistManagedEpisode["images"][number]) {
   return image.storageKey ? `${image.url} | ${image.storageKey}` : image.url;
 }
@@ -355,3 +436,6 @@ function textOrNull(value: string) {
 
 const inputClassName =
   "w-full rounded-md border border-white/10 bg-background px-3 py-2 text-sm text-white outline-none transition placeholder:text-white/25 focus:border-primary/60 disabled:cursor-not-allowed disabled:opacity-45";
+
+const iconButtonClassName =
+  "inline-flex h-9 w-9 items-center justify-center rounded-md border border-white/10 text-white/60 transition hover:border-primary/40 hover:text-white disabled:cursor-not-allowed disabled:opacity-35";

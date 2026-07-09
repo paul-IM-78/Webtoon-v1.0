@@ -21,7 +21,9 @@ import { RolesGuard } from '../../common/auth/roles.guard.js';
 import { ArtistEpisodeService } from './artist-episode.service.js';
 import {
   CreateArtistEpisodeDto,
+  CreateEpisodeUploadIntentDto,
   ReplaceArtistEpisodeImagesDto,
+  RegisterEpisodeUploadedImageDto,
   RequestPublicationDto,
   UpdateArtistEpisodeDto,
 } from './dto/artist-episode.dto.js';
@@ -135,6 +137,38 @@ export class ArtistEpisodeController {
         mimetype: file.mimetype,
         size: file.size,
       },
+    );
+    return { success: true, data };
+  }
+
+  @Post('episodes/:episodeId/images/upload-intents')
+  async createUploadIntent(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('seriesId') seriesId: string,
+    @Param('episodeId') episodeId: string,
+    @Body() body: CreateEpisodeUploadIntentDto,
+  ) {
+    const data = await this.artistEpisodeService.createEpisodeUploadIntent(
+      user,
+      seriesId,
+      episodeId,
+      body,
+    );
+    return { success: true, data };
+  }
+
+  @Post('episodes/:episodeId/images/register')
+  async registerUploadedImage(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('seriesId') seriesId: string,
+    @Param('episodeId') episodeId: string,
+    @Body() body: RegisterEpisodeUploadedImageDto,
+  ) {
+    const data = await this.artistEpisodeService.registerUploadedEpisodeImage(
+      user,
+      seriesId,
+      episodeId,
+      body,
     );
     return { success: true, data };
   }

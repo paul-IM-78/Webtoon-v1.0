@@ -91,13 +91,14 @@ export default function EditEpisodePage({ params }: EditEpisodeProps) {
             seriesId={ids.seriesId}
             initialEpisode={episode}
             onSubmit={submit}
-            onUploadImage={async (file) => {
+            onUploadImage={async (file, onProgress) => {
               if (!session) throw new Error("Artist session is required.");
               const updated = await uploadArtistEpisodeImage(
                 session,
                 ids.seriesId,
                 ids.episodeId,
                 file,
+                onProgress,
               );
               setEpisode(updated);
               return updated;

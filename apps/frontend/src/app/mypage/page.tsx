@@ -151,7 +151,7 @@ function formatBalance(value: string) {
 export default function MyPage() {
   const { connected, publicKey } = useWallet();
   const { t } = useI18n();
-  const { session: authSession } = useAuthSession();
+  const { session: authSession, isReady } = useAuthSession();
   const [activeTab, setActiveTab] = useState<TabKey>("FAVORITES");
   const [summary, setSummary] = useState<LibrarySummary | null>(null);
   const [favorites, setFavorites] = useState<FavoriteItem[]>([]);
@@ -316,7 +316,9 @@ export default function MyPage() {
       />
 
       <div className="mx-auto max-w-6xl px-4 pt-24 sm:px-6 lg:px-8">
-        {!authSession ? (
+        {!isReady ? (
+          <div className="h-72 animate-pulse rounded-lg border border-white/10 bg-white/[0.04]" />
+        ) : !authSession ? (
           <section className="mb-8 rounded-lg border border-white/10 bg-white/[0.04] p-8 text-center">
             <UserCircle className="mx-auto mb-4 h-14 w-14 text-white/35" />
             <h1 className="text-2xl font-black text-white">

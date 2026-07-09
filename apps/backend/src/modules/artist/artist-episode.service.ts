@@ -6,11 +6,15 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, type ArtistProfile } from '@prisma/client';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
+import { extname } from 'node:path';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { AuthenticatedUser } from '../../common/auth/auth.types.js';
 import type {
   ArtistEpisodeImageDto,
   CreateArtistEpisodeDto,
+  CreateEpisodeUploadIntentDto,
+  RegisterEpisodeUploadedImageDto,
   RequestPublicationDto,
   UpdateArtistEpisodeDto,
 } from './dto/artist-episode.dto.js';
@@ -228,6 +232,81 @@ export class ArtistEpisodeService {
         url,
         storageKey,
         sortOrder,
+      },
+    });
+
+    const updated = await this.prisma.episode.findUniqueOrThrow({
+      where: { id: episode.id },
+      include: episodeInclude,
+    });
+
+    return this.formatEpisode(updated);
+  }
+
+  async createEpisodeUploadIntent(
+    user: AuthenticatedUser,
+    seriesId: string,
+    episodeId: string,
+    payload: CreateEpisodeUploadIntentDto,
+  ) {
+    const artist = await this.getArtistContext(user);
+    const series = await this.getOwnedSeries(artist, seriesId);
+    const episode = await this.getOwnedEpisode(series.id, episodeId);
+    const contentType = payload.contentType.trim().toLowerCase();
+    if (!contentType.startsWith('image/')) {
+      throw new BadRequestException('Only image upload intents are allowed.');
+    }
+
+    const storageKey = this.buildEpisodeStorageKey(series.id, episode.id, payload.filename);
+    const provider = this.storageProvider();
+
+    if (provider === 's3' || provider === 'r2') {
+      const intent = this.createS3CompatibleUploadIntent(storageKey, contentType);
+      return {
+        provider,
+        storageKey,
+        url: intent.publicUrl,
+        uploadUrl: intent.uploadUrl,
+        method: 'PUT',
+        headers: intent.headers,
+        expiresAt: intent.expiresAt,
+      };
+    }
+
+    return {
+      provider: 'local',
+      storageKey,
+      url: this.publicUploadUrl(storageKey),
+      uploadUrl: null,
+      method: 'POST',
+      headers: {},
+      expiresAt: null,
+      uploadEndpoint: `/artist/series/${series.id}/episodes/${episode.id}/images/upload`,
+    };
+  }
+
+  async registerUploadedEpisodeImage(
+    user: AuthenticatedUser,
+    seriesId: string,
+    episodeId: string,
+    payload: RegisterEpisodeUploadedImageDto,
+  ) {
+    const artist = await this.getArtistContext(user);
+    const series = await this.getOwnedSeries(artist, seriesId);
+    const episode = await this.getOwnedEpisode(series.id, episodeId);
+    const maxSortOrder = await this.prisma.episodeImage.aggregate({
+      where: { episodeId: episode.id },
+      _max: { sortOrder: true },
+    });
+
+    await this.prisma.episodeImage.create({
+      data: {
+        episodeId: episode.id,
+        url: payload.url.trim(),
+        storageKey: payload.storageKey.trim(),
+        sortOrder: payload.sortOrder ?? (maxSortOrder._max.sortOrder ?? 0) + 1,
+        width: payload.width ?? null,
+        height: payload.height ?? null,
       },
     });
 
@@ -458,6 +537,94 @@ export class ArtistEpisodeService {
       process.env.API_PUBLIC_ORIGIN ??
       `http://localhost:${process.env.PORT ?? 3000}`;
     return `${baseUrl.replace(/\/$/, '')}/uploads/${storageKey}`;
+  }
+
+  private storageProvider() {
+    return (process.env.OBJECT_STORAGE_PROVIDER ?? process.env.STORAGE_PROVIDER ?? 'local')
+      .trim()
+      .toLowerCase();
+  }
+
+  private buildEpisodeStorageKey(seriesId: string, episodeId: string, filename: string) {
+    const extension = extname(filename).toLowerCase().replace(/[^.\w]/g, '') || '.jpg';
+    return `episodes/${seriesId}/${episodeId}/${Date.now()}-${randomUUID()}${extension}`;
+  }
+
+  private createS3CompatibleUploadIntent(storageKey: string, contentType: string) {
+    const endpoint = this.requiredEnv('S3_ENDPOINT');
+    const bucket = this.requiredEnv('S3_BUCKET');
+    const region = process.env.S3_REGION ?? 'auto';
+    const accessKeyId = this.requiredEnv('S3_ACCESS_KEY_ID');
+    const secretAccessKey = this.requiredEnv('S3_SECRET_ACCESS_KEY');
+    const expiresIn = Number(process.env.S3_UPLOAD_EXPIRES_SECONDS ?? 900);
+    const endpointUrl = new URL(endpoint);
+    const encodedKey = storageKey.split('/').map(encodeURIComponent).join('/');
+    const canonicalUri = `/${bucket}/${encodedKey}`;
+    const now = new Date();
+    const amzDate = this.awsDate(now);
+    const dateStamp = amzDate.slice(0, 8);
+    const credentialScope = `${dateStamp}/${region}/s3/aws4_request`;
+    const signedHeaders = 'content-type;host';
+    const query = new URLSearchParams({
+      'X-Amz-Algorithm': 'AWS4-HMAC-SHA256',
+      'X-Amz-Credential': `${accessKeyId}/${credentialScope}`,
+      'X-Amz-Date': amzDate,
+      'X-Amz-Expires': String(Math.min(Math.max(expiresIn, 60), 3600)),
+      'X-Amz-SignedHeaders': signedHeaders,
+    });
+    const canonicalQuery = Array.from(query.entries())
+      .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
+      .sort()
+      .join('&');
+    const canonicalHeaders = `content-type:${contentType}\nhost:${endpointUrl.host}\n`;
+    const canonicalRequest = [
+      'PUT',
+      canonicalUri,
+      canonicalQuery,
+      canonicalHeaders,
+      signedHeaders,
+      'UNSIGNED-PAYLOAD',
+    ].join('\n');
+    const stringToSign = [
+      'AWS4-HMAC-SHA256',
+      amzDate,
+      credentialScope,
+      createHash('sha256').update(canonicalRequest).digest('hex'),
+    ].join('\n');
+    const signature = createHmac('sha256', this.signingKey(secretAccessKey, dateStamp, region))
+      .update(stringToSign)
+      .digest('hex');
+    query.set('X-Amz-Signature', signature);
+
+    return {
+      uploadUrl: `${endpointUrl.origin}${canonicalUri}?${query.toString()}`,
+      publicUrl: this.publicObjectUrl(storageKey, bucket, endpointUrl),
+      headers: { 'Content-Type': contentType },
+      expiresAt: new Date(now.getTime() + Math.min(Math.max(expiresIn, 60), 3600) * 1000).toISOString(),
+    };
+  }
+
+  private publicObjectUrl(storageKey: string, bucket: string, endpointUrl: URL) {
+    const publicBase = process.env.S3_PUBLIC_BASE_URL ?? process.env.CLOUDFRONT_DOMAIN;
+    if (publicBase) return `${publicBase.replace(/\/$/, '')}/${storageKey}`;
+    return `${endpointUrl.origin}/${bucket}/${storageKey}`;
+  }
+
+  private awsDate(value: Date) {
+    return value.toISOString().replace(/[:-]|\.\d{3}/g, '');
+  }
+
+  private signingKey(secret: string, dateStamp: string, region: string) {
+    const dateKey = createHmac('sha256', `AWS4${secret}`).update(dateStamp).digest();
+    const regionKey = createHmac('sha256', dateKey).update(region).digest();
+    const serviceKey = createHmac('sha256', regionKey).update('s3').digest();
+    return createHmac('sha256', serviceKey).update('aws4_request').digest();
+  }
+
+  private requiredEnv(key: string) {
+    const value = process.env[key]?.trim();
+    if (!value) throw new BadRequestException(`${key} is required for object storage uploads.`);
+    return value;
   }
 
   private formatSeriesSummary(series: {

@@ -34,9 +34,26 @@ Artist episode image uploads are stored under `UPLOADS_DIR` and served from
 `/uploads`. For local development, use:
 
 ```powershell
+OBJECT_STORAGE_PROVIDER=local
 UPLOADS_DIR=uploads
 PUBLIC_BACKEND_URL=http://localhost:4000
 ```
+
+For S3-compatible storage such as AWS S3, Cloudflare R2, or MinIO, set:
+
+```powershell
+OBJECT_STORAGE_PROVIDER=s3
+S3_ENDPOINT=https://s3.example.com
+S3_BUCKET=ktoon-episodes
+S3_REGION=auto
+S3_ACCESS_KEY_ID=replace-me
+S3_SECRET_ACCESS_KEY=replace-me
+S3_PUBLIC_BASE_URL=https://cdn.example.com
+```
+
+If local exchange-rate seed data is intentionally stale during development,
+`EXCHANGE_RATE_HEALTH_ALLOW_STALE=true` keeps `/health` focused on service
+connectivity. Do not enable this flag in production.
 
 ## First-Time Setup
 

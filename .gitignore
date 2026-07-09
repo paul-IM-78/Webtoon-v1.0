@@ -25,6 +25,8 @@ logs/
 *.log
 lint_output.txt
 lint_report*.json
+uploads/
+apps/backend/uploads/
 
 # Build/typecheck caches
 *.tsbuildinfo
