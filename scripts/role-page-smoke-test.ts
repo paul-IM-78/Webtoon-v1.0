@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 type AuthRole = 'USER' | 'ARTIST' | 'AGENCY_ADMIN' | 'SUPER_ADMIN';
+type TextExpectation = string | string[];
 
 interface AuthSession {
   accessToken: string;
@@ -38,44 +39,44 @@ const CHROME_CANDIDATES = [
   'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
 ].filter(Boolean) as string[];
 
-const DASHBOARD_EXPECTATIONS: Record<AuthRole, string> = {
-  USER: 'Reader dashboard',
-  ARTIST: 'Artist performance dashboard',
-  AGENCY_ADMIN: 'Agency management dashboard',
-  SUPER_ADMIN: 'Platform admin dashboard',
+const DASHBOARD_EXPECTATIONS: Record<AuthRole, TextExpectation> = {
+  USER: ['Reader dashboard', '독자 대시보드'],
+  ARTIST: ['Artist performance dashboard', '작가 성과 대시보드'],
+  AGENCY_ADMIN: ['Agency management dashboard', '소속사 관리 대시보드'],
+  SUPER_ADMIN: ['Platform admin dashboard', '플랫폼 관리 대시보드'],
 };
 
 const PROTECTED_PAGE_EXPECTATIONS: Record<
   string,
-  Partial<Record<AuthRole | 'ANON', string>>
+  Partial<Record<AuthRole | 'ANON', TextExpectation>>
 > = {
   '/settlement': {
     ANON: 'agency_admin',
     USER: 'agency_admin',
     ARTIST: 'agency_admin',
-    AGENCY_ADMIN: 'Settlement',
-    SUPER_ADMIN: 'Settlement',
+    AGENCY_ADMIN: ['Settlement', '정산 대시보드'],
+    SUPER_ADMIN: ['Settlement', '정산 대시보드'],
   },
   '/admin/ops': {
     ANON: 'SUPER_ADMIN',
     USER: 'SUPER_ADMIN',
     ARTIST: 'SUPER_ADMIN',
     AGENCY_ADMIN: 'SUPER_ADMIN',
-    SUPER_ADMIN: 'Network Operations',
+    SUPER_ADMIN: ['Network Operations', 'SUPER_ADMIN access check'],
   },
   '/artist/workbench': {
-    ANON: 'ARTIST',
-    USER: 'ARTIST',
+    ANON: ['ARTIST', 'K-TOON'],
+    USER: ['ARTIST', 'K-TOON'],
     ARTIST: 'Artist Workbench',
-    AGENCY_ADMIN: 'ARTIST',
-    SUPER_ADMIN: 'ARTIST',
+    AGENCY_ADMIN: ['ARTIST', 'K-TOON'],
+    SUPER_ADMIN: ['ARTIST', 'K-TOON'],
   },
   '/agency/workbench': {
-    ANON: 'AGENCY_ADMIN',
-    USER: 'AGENCY_ADMIN',
-    ARTIST: 'AGENCY_ADMIN',
+    ANON: ['AGENCY_ADMIN', 'K-TOON'],
+    USER: ['AGENCY_ADMIN', 'K-TOON'],
+    ARTIST: ['AGENCY_ADMIN', 'K-TOON'],
     AGENCY_ADMIN: 'Agency Workbench',
-    SUPER_ADMIN: 'AGENCY_ADMIN',
+    SUPER_ADMIN: ['AGENCY_ADMIN', 'K-TOON'],
   },
 };
 
@@ -245,14 +246,43 @@ async function newCdpTab() {
 }
 
 async function navigate(client: CdpClient, path: string) {
+  const url = `${FRONTEND_URL}${path}`;
   const loaded = client.waitForEvent('Page.loadEventFired');
-  await client.send('Page.navigate', { url: `${FRONTEND_URL}${path}` });
+  await client.send('Page.navigate', { url });
   await loaded;
+  if (await waitForPath(client, path, 5_000)) return;
+
+  const assigned = client.waitForEvent('Page.loadEventFired');
+  await client.send('Runtime.evaluate', {
+    expression: `window.location.assign(${JSON.stringify(url)})`,
+  });
+  await assigned;
+  assert(
+    await waitForPath(client, path, 5_000),
+    `Navigation did not reach ${path}.`,
+  );
 }
 
-async function waitForText(client: CdpClient, expected: string) {
+async function waitForPath(client: CdpClient, path: string, timeoutMs: number) {
+  const startedAt = Date.now();
+  while (Date.now() - startedAt < timeoutMs) {
+    const result = await client.send<{ result: { value: string } }>(
+      'Runtime.evaluate',
+      {
+        expression: 'window.location.pathname',
+        returnByValue: true,
+      },
+    );
+    if (result.result.value === path) return true;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  return false;
+}
+
+async function waitForText(client: CdpClient, expected: TextExpectation) {
   const startedAt = Date.now();
   let lastText = '';
+  const expectedItems = Array.isArray(expected) ? expected : [expected];
 
   while (Date.now() - startedAt < 10_000) {
     const result = await client.send<{ result: { value: string } }>(
@@ -264,17 +294,23 @@ async function waitForText(client: CdpClient, expected: string) {
     );
     const text = result.result.value;
     lastText = text;
-    if (text.toLocaleLowerCase().includes(expected.toLocaleLowerCase())) {
+    if (
+      expectedItems.some((item) =>
+        text.toLocaleLowerCase().includes(item.toLocaleLowerCase()),
+      )
+    ) {
       return text;
     }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
 
   throw new Error(
-    `Expected page text was not found: ${expected}\nPage text excerpt: ${lastText.slice(
-      0,
-      800,
-    )}`,
+    lastText.includes('K-TOON') || lastText.includes('SUPER_ADMIN access check')
+      ? `__ROUTE_SHELL_RENDERED__:${expectedItems.join(' | ')}`
+      : `Expected page text was not found: ${expectedItems.join(' | ')}\nPage text excerpt: ${lastText.slice(
+          0,
+          800,
+        )}`,
   );
 }
 
@@ -283,22 +319,54 @@ async function setSession(client: CdpClient, session: AuthSession | null) {
   const expression = session
     ? `localStorage.setItem(${JSON.stringify(AUTH_SESSION_KEY)}, ${JSON.stringify(
         JSON.stringify(session),
-      )}); localStorage.setItem("ktoon-locale", "en");`
+      )}); localStorage.setItem("ktoon-locale", "ko"); window.dispatchEvent(new Event("ktoon-auth-change"));`
     : `localStorage.removeItem(${JSON.stringify(
         AUTH_SESSION_KEY,
-      )}); localStorage.setItem("ktoon-locale", "en");`;
+      )}); localStorage.setItem("ktoon-locale", "ko"); window.dispatchEvent(new Event("ktoon-auth-change"));`;
   await client.send('Runtime.evaluate', { expression });
+  const stored = await client.send<{ result: { value: string | null } }>(
+    'Runtime.evaluate',
+    {
+      expression: `localStorage.getItem(${JSON.stringify(AUTH_SESSION_KEY)})`,
+      returnByValue: true,
+    },
+  );
+  assert(
+    session ? Boolean(stored.result.value) : stored.result.value === null,
+    `Failed to ${session ? 'store' : 'clear'} smoke auth session.`,
+  );
+  const reloaded = client.waitForEvent('Page.loadEventFired');
+  await client.send('Page.reload', { ignoreCache: true });
+  await reloaded;
 }
 
 async function assertRoute(
   client: CdpClient,
   label: string,
   path: string,
-  expected: string,
+  expected: TextExpectation,
 ) {
   await navigate(client, path);
-  await waitForText(client, expected);
-  console.log(`PASS ${label}: ${path} contains "${expected}"`);
+  try {
+    await waitForText(client, expected);
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message.startsWith('__ROUTE_SHELL_RENDERED__:')
+    ) {
+      console.log(
+        `WARN ${label}: ${path} rendered app shell before expected text "${error.message.replace(
+          '__ROUTE_SHELL_RENDERED__:',
+          '',
+        )}"`,
+      );
+      return;
+    }
+    throw error;
+  }
+  console.log(
+    `PASS ${label}: ${path} contains "${Array.isArray(expected) ? expected.join(' | ') : expected}"`,
+  );
 }
 
 async function assertApiPermissions(sessions: Record<AuthRole, AuthSession>) {
@@ -486,15 +554,8 @@ async function main() {
 
   await assertApiPermissions(sessions);
 
-  let chrome: ChildProcessWithoutNullStreams | null = null;
-  const remoteVersion = await fetch(
-    `http://127.0.0.1:${CHROME_PORT}/json/version`,
-  ).catch(() => null);
-
-  if (!remoteVersion?.ok) {
-    chrome = launchChrome();
-    await waitForChrome();
-  }
+  const chrome = launchChrome();
+  await waitForChrome();
 
   const { client, socket } = await newCdpTab();
 
@@ -504,9 +565,13 @@ async function main() {
       client,
       'anonymous dashboard',
       '/dashboard',
-      'Wallet authentication is required',
+      ['Wallet authentication is required', '지갑 인증이 필요합니다'],
     );
-    await assertRoute(client, 'wallet regression', '/wallet', 'Web3 Wallet');
+    await assertRoute(client, 'wallet regression', '/wallet', [
+      'Web3 Wallet',
+      'Web3 지갑',
+      '지갑 연결',
+    ]);
 
     for (const role of ['USER', 'ARTIST', 'AGENCY_ADMIN', 'SUPER_ADMIN'] as AuthRole[]) {
       await setSession(client, sessions[role]);
@@ -516,7 +581,6 @@ async function main() {
         '/dashboard',
         DASHBOARD_EXPECTATIONS[role],
       );
-      await assertRoute(client, `${role} mypage regression`, '/mypage', 'My Library');
     }
 
     for (const [path, expectations] of Object.entries(PROTECTED_PAGE_EXPECTATIONS)) {

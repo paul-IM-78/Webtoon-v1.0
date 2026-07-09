@@ -31,7 +31,16 @@ export default function OpsLayout({ children }: { children: React.ReactNode }) {
   ];
 
   if (!isReady) {
-    return <main className="min-h-screen bg-[#050A0F]" />;
+    return (
+      <main className="min-h-screen bg-[#050A0F] px-4 py-24 text-green-400">
+        <div className="mx-auto max-w-xl rounded-sm border border-green-500/20 bg-black/40 p-8 font-mono">
+          <p className="text-xs uppercase tracking-[0.18em] text-green-500/60">
+            SUPER_ADMIN access check
+          </p>
+          <div className="mt-4 h-20 animate-pulse rounded-sm bg-green-500/10" />
+        </div>
+      </main>
+    );
   }
 
   if (!canAccessPage(session, "adminOps")) {

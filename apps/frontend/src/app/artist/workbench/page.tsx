@@ -81,7 +81,11 @@ function ArtistWorkbenchContent() {
     );
   }, [data]);
 
-  if (isReady && (!session || session.user.role !== "ARTIST")) {
+  if (!isReady) {
+    return <LoadingShell />;
+  }
+
+  if (!session || session.user.role !== "ARTIST") {
     return (
       <main className="min-h-screen bg-background text-foreground">
         <GlobalNavigationBar

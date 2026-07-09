@@ -228,7 +228,18 @@ export default function SettlementDashboard() {
     </motion.div>
   );
 
-  if (isReady && !canAccessPage(session, "settlement")) {
+  if (!isReady) {
+    return (
+      <main className="min-h-screen bg-background pb-20">
+        <GlobalNavigationBar isLoggedIn={false} />
+        <div className="mx-auto max-w-6xl px-4 pt-24 sm:px-6 lg:px-8">
+          <div className="h-72 animate-pulse rounded-lg border border-white/10 bg-white/[0.04]" />
+        </div>
+      </main>
+    );
+  }
+
+  if (!canAccessPage(session, "settlement")) {
     return (
       <main className="min-h-screen bg-background pb-20">
         <GlobalNavigationBar

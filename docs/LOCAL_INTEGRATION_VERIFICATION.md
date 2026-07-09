@@ -24,8 +24,19 @@ npm run verify:local
 - Backend: `http://localhost:4000/api/v1`
 - PostgreSQL: `localhost:5433`
 - Redis: `localhost:6380`
+- Local uploads: `http://localhost:4000/uploads`
 
 The bundled `docker-compose.yml` now starts both PostgreSQL and Redis.
+Redis maps to host port `6380` by default so it can coexist with other local
+projects that already use `6379`.
+
+Artist episode image uploads are stored under `UPLOADS_DIR` and served from
+`/uploads`. For local development, use:
+
+```powershell
+UPLOADS_DIR=uploads
+PUBLIC_BACKEND_URL=http://localhost:4000
+```
 
 ## First-Time Setup
 

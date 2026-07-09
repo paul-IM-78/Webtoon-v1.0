@@ -117,7 +117,11 @@ function AgencyWorkbenchContent() {
 
   const agencyOptions = useMemo(() => data?.agencies ?? [], [data]);
 
-  if (isReady && (!session || session.user.role !== "AGENCY_ADMIN")) {
+  if (!isReady) {
+    return <LoadingShell />;
+  }
+
+  if (!session || session.user.role !== "AGENCY_ADMIN") {
     return (
       <main className="min-h-screen bg-background text-foreground">
         <GlobalNavigationBar
