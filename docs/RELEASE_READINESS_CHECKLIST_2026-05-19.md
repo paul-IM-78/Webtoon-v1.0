@@ -164,6 +164,10 @@ Updated non-Solana Go/No-Go order:
 
 Manual QA has been captured in
 [MANUAL_QA_CHECKLIST.md](./MANUAL_QA_CHECKLIST.md).
+The staging release sequence is captured in
+[STAGING_RELEASE_REHEARSAL.md](./STAGING_RELEASE_REHEARSAL.md).
+Ops audit and retention policy is captured in
+[OPS_AUDIT_RETENTION_POLICY.md](./OPS_AUDIT_RETENTION_POLICY.md).
 
 Local API/operator checks completed:
 
@@ -189,3 +193,26 @@ Remaining manual release work:
 - Repeat the checklist in staging with production-like object storage.
 - Repeat Stripe webhook rehearsal against the staging webhook forwarding setup.
 - Complete Solana devnet rehearsal after KTN mint issuance.
+
+## 2026-07-09 staging rehearsal preparation
+
+Completed locally:
+
+- `npm run storage:rehearsal` passed in local dry-run mode.
+- MinIO S3-compatible storage rehearsal passed on a temporary backend
+  `http://localhost:4106/api/v1` with presigned `PUT` and public object `HEAD`.
+- `npm run stripe:webhook:rehearsal` passed with a signed Stripe completion
+  event against `http://localhost:4000/api/v1`.
+- `npm run exchange-rate:rehearsal` refreshed stale local exchange-rate health
+  and finished with `/health` reporting `ok`.
+
+Still requires staging environment:
+
+- Manual browser QA against staging URLs.
+- Storage write and browser upload E2E against staging object storage.
+- Stripe webhook rehearsal against staging webhook forwarding and staging
+  payment fixtures.
+
+Still deferred:
+
+- Solana devnet prepare/rehearsal until KTN mint issuance is complete.

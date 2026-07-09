@@ -1,75 +1,109 @@
-# Stripe Webhook 운영 검증
+# K-TOON Stripe Webhook Rehearsal
 
-최종 업데이트: 2026-05-14
+Last updated: 2026-07-09
 
-## 목적
+This runbook verifies that Stripe Checkout completion events safely update
+K-TOON payment state before staging or production release.
 
-운영 또는 스테이징 배포 전 Stripe Checkout 완료 이벤트가 K-TOON 결제 상태를 안전하게 갱신하는지 확인한다.
+## Scope
 
-검증 범위:
+The rehearsal covers:
 
-- Nest raw body 수신
-- `Stripe-Signature` HMAC 검증
-- `checkout.session.completed` → `Payment.status=COMPLETED`
-- 잘못된 signature 거부
-- 운영 환경에서 `STRIPE_WEBHOOK_SECRET` 필수화
+- Nest raw body handling.
+- `Stripe-Signature` HMAC verification.
+- `checkout.session.completed` handling.
+- `Payment.status` transition to `COMPLETED`.
+- Duplicate delivery idempotency through backend tests.
+- Operator visibility for failed or rejected webhook events.
 
-## Webhook Endpoint
+## Endpoint
 
-Stripe Dashboard 또는 Stripe CLI에는 아래 경로를 등록한다.
+Register this endpoint in Stripe Dashboard or Stripe CLI:
 
 ```text
 POST /api/v1/payments/webhooks/stripe
 ```
 
-## 필수 환경변수
+## Required Environment
+
+Use placeholder values only in documentation and commit history.
 
 ```dotenv
-STRIPE_SECRET_KEY=<sk_test_or_sk_live>
-STRIPE_WEBHOOK_SECRET=<whsec_...>
-PAYMENT_SUCCESS_URL=https://app.example.com/mypage?payment=success
-PAYMENT_CANCEL_URL=https://app.example.com/mypage?payment=cancel
+API_BASE_URL=http://localhost:4000/api/v1
+STRIPE_SECRET_KEY=<sk_test_or_live>
+STRIPE_WEBHOOK_SECRET=<whsec_value>
+STRIPE_REHEARSAL_PAYMENT_ID=<existing_pending_card_payment_id>
+STRIPE_REHEARSAL_EXTERNAL_TX_ID=cs_rehearsal_local
+PAYMENT_SUCCESS_URL=https://app.example.invalid/mypage?payment=success
+PAYMENT_CANCEL_URL=https://app.example.invalid/mypage?payment=cancel
 PAYMENT_CURRENCY=usd
 ```
 
-## 로컬/스테이징 리허설 명령
+`STRIPE_REHEARSAL_PAYMENT_ID` must be an existing `PENDING` `CARD` payment in
+the target database when you want the script to POST a signed completion event.
+
+## Local Or Staging Command
 
 ```powershell
 npm run stripe:webhook:rehearsal
 ```
 
-API까지 실제로 POST하려면 아래 값을 추가한다.
+For staging:
 
-```dotenv
-API_BASE_URL=http://localhost:4000/api/v1
-STRIPE_REHEARSAL_PAYMENT_ID=<existing pending CARD payment id>
-STRIPE_REHEARSAL_EXTERNAL_TX_ID=<optional checkout session id>
+```powershell
+$env:API_BASE_URL="https://staging-api.example.invalid/api/v1"
+$env:STRIPE_SECRET_KEY="<staging-secret-key>"
+$env:STRIPE_WEBHOOK_SECRET="<staging-webhook-secret>"
+$env:STRIPE_REHEARSAL_PAYMENT_ID="<pending-card-payment-id>"
+$env:STRIPE_REHEARSAL_EXTERNAL_TX_ID="cs_rehearsal_staging"
+npm run stripe:webhook:rehearsal
 ```
 
-`STRIPE_REHEARSAL_PAYMENT_ID`는 DB에 존재하는 `PENDING` CARD 결제 ID여야 한다.
+## Pass Criteria
 
-## 2026-05-14 현재 실행 결과
+- `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and `API_BASE_URL` are set for
+  the target environment.
+- Signed webhook POST returns 2xx.
+- Target payment status becomes `COMPLETED`.
+- Re-running the same webhook does not create a duplicate completed purchase.
+- Invalid signature handling is covered by backend tests or a controlled
+  negative rehearsal.
+- Failed/rejected webhook events are visible to SUPER_ADMIN in ops alert or
+  webhook failure queues.
 
-현재 로컬 `.env`에는 Stripe 운영 검증 필수값이 아직 없다.
+## Backend Test Coverage
 
-- `STRIPE_SECRET_KEY`: missing
-- `STRIPE_WEBHOOK_SECRET`: missing
-- `API_BASE_URL`: missing
-- `STRIPE_REHEARSAL_PAYMENT_ID`: skip
-
-따라서 실제 API POST 리허설은 환경값과 테스트용 pending payment 생성 후 재실행 필요 상태다.
-
-## 자동 테스트
-
-백엔드 단위 테스트로 아래 항목을 고정한다.
+Run:
 
 ```powershell
 npm test -w apps/backend
 ```
 
-테스트 항목:
+Relevant coverage includes:
 
-- 유효한 Stripe signature를 가진 `checkout.session.completed` 이벤트가 결제를 완료 처리
-- 잘못된 signature가 `UnauthorizedException`으로 거부
-- `NODE_ENV=production`에서 `STRIPE_WEBHOOK_SECRET` 누락 시 webhook 거부
+- valid Stripe signature completes a `checkout.session.completed` payment
+- invalid signature is rejected
+- missing production `STRIPE_WEBHOOK_SECRET` rejects webhook handling
+- duplicate completed Stripe webhook delivery is idempotent
 
+## 2026-07-09 Local Result
+
+Command:
+
+```powershell
+npm run stripe:webhook:rehearsal
+```
+
+Result:
+
+- `STRIPE_SECRET_KEY`: PASS.
+- `STRIPE_WEBHOOK_SECRET`: PASS.
+- `API_BASE_URL`: `http://localhost:4000/api/v1`.
+- `STRIPE_REHEARSAL_PAYMENT_ID`: `rehearsal_payment_card_pending_001`.
+- Signed `checkout.session.completed` POST: PASS, status `200`.
+- Payment status: `COMPLETED`.
+- Local cleanup: `rehearsal_payment_card_pending_001` was reset to `PENDING`
+  after evidence was captured so the rehearsal can be repeated.
+
+See [STAGING_RELEASE_REHEARSAL.md](./STAGING_RELEASE_REHEARSAL.md) for the full
+release sequence.

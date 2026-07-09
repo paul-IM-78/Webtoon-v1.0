@@ -33,6 +33,10 @@ npm run storage:rehearsal
 npm run stripe:webhook:rehearsal
 ```
 
+For a staging release rehearsal, run the sequence in
+[STAGING_RELEASE_REHEARSAL.md](./STAGING_RELEASE_REHEARSAL.md) after these local
+gates pass.
+
 When token issuance is ready, add:
 
 ```powershell
@@ -154,5 +158,6 @@ Browser route checks:
 - Run the same checklist in staging with production-like object storage.
 - Re-run Stripe webhook rehearsal against the staging webhook forwarding setup.
 - Complete Solana devnet rehearsal after KTN mint issuance.
-- Decide audit log retention and export policy before production launch.
+- Follow [OPS_AUDIT_RETENTION_POLICY.md](./OPS_AUDIT_RETENTION_POLICY.md) for
+  audit log retention, alert lifecycle, and evidence handling.
 - Sweep remaining mojibake in old comments and rarely visited i18n keys.

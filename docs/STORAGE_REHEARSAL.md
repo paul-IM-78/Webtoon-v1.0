@@ -202,6 +202,18 @@ Localhost public URLs must pass backend URL validation. The artist episode URL
 DTO allows `require_tld=false` so local MinIO URLs such as
 `http://localhost:9000/ktoon-episodes/...` are valid in rehearsal.
 
+Latest local MinIO CLI write rehearsal:
+
+- Date: 2026-07-09
+- Temporary backend: `http://localhost:4106/api/v1`
+- Backend storage mode: `OBJECT_STORAGE_PROVIDER=s3`
+- Endpoint: `http://localhost:9000`
+- Bucket: `ktoon-episodes`
+- Command: `STORAGE_REHEARSAL_WRITE=true`
+  `STORAGE_REHEARSAL_CHECK_PUBLIC_URL=true npm run storage:rehearsal`
+- Result: PASS for upload intent, presigned `PUT`, and public object `HEAD`.
+- Cleanup: the temporary S3-mode backend process was stopped after the run.
+
 ## Production CORS/CDN Checklist
 
 Before switching staging or production to an S3-compatible provider, confirm
