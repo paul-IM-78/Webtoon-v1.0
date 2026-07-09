@@ -49,9 +49,20 @@ run. Record cleanup in the release notes.
 Manual/staging jobs should run after the application is deployed to staging:
 
 ```powershell
-npm run exchange-rate:rehearsal
-npm run storage:rehearsal
-npm run stripe:webhook:rehearsal
+npm run staging:preflight
+npm run staging:rehearsal
+```
+
+The GitHub Actions `E2E Tests` workflow also exposes a `workflow_dispatch`
+staging rehearsal job. Provide the staging frontend/API URLs and enable
+`create_fixtures` only when disposable QA data should be created or refreshed.
+
+If fixtures are needed outside GitHub Actions, run them explicitly with the
+confirmation guard:
+
+```powershell
+$env:STAGING_FIXTURE_CONFIRM="create-staging-fixtures"
+npm run staging:fixtures
 ```
 
 Then complete:

@@ -84,7 +84,13 @@ Solana / KTN:
 ## Deployment Order
 
 1. Build frontend and backend artifacts from the same commit.
-2. Apply database migrations:
+2. Run environment preflight:
+
+```powershell
+npm run staging:preflight
+```
+
+3. Apply database migrations:
 
 ```powershell
 npm run db:migrate:status
@@ -92,18 +98,23 @@ npm run db:migrate:deploy
 npm run db:generate
 ```
 
-3. Deploy backend with staging secrets.
-4. Check `GET /api/v1/health`.
-5. Deploy frontend with `NEXT_PUBLIC_API_BASE_URL` pointing to the staging API.
-6. Run the staging release sequence:
+4. Deploy backend with staging secrets.
+5. Check `GET /api/v1/health`.
+6. Deploy frontend with `NEXT_PUBLIC_API_BASE_URL` pointing to the staging API.
+7. Create or refresh disposable fixtures when needed:
 
 ```powershell
-npm run exchange-rate:rehearsal
-npm run storage:rehearsal
-npm run stripe:webhook:rehearsal
+$env:STAGING_FIXTURE_CONFIRM="create-staging-fixtures"
+npm run staging:fixtures
 ```
 
-7. Run manual role QA from
+8. Run the staging release sequence:
+
+```powershell
+npm run staging:rehearsal
+```
+
+9. Run manual role QA from
    [MANUAL_QA_CHECKLIST.md](./MANUAL_QA_CHECKLIST.md).
 
 ## Storage Requirements

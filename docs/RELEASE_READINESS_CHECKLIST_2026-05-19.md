@@ -67,6 +67,10 @@ npm run lint -w apps/frontend
   [STAGING_ENVIRONMENT.md](./STAGING_ENVIRONMENT.md).
 - [x] Staging fixture policy is documented in
   [STAGING_QA_FIXTURES.md](./STAGING_QA_FIXTURES.md).
+- [x] `npm run staging:preflight` validates required staging configuration and
+  API reachability before release rehearsal.
+- [x] `npm run staging:fixtures` creates disposable role/series/payment/
+  settlement/ops QA fixtures behind an explicit confirmation guard.
 - [ ] Staging secrets are loaded into the deployment platform secret store.
 - [ ] Staging database has run `npm run db:migrate:deploy`.
 - [ ] Staging `/api/v1/health` returns `ok` or has a documented exception.
@@ -77,6 +81,10 @@ npm run lint -w apps/frontend
 
 Use [STAGING_RELEASE_REHEARSAL.md](./STAGING_RELEASE_REHEARSAL.md).
 
+- [x] `npm run staging:rehearsal` wraps preflight, exchange-rate, health,
+  storage, and Stripe rehearsal checks for deployed staging.
+- [x] GitHub Actions has a manual `workflow_dispatch` staging rehearsal job
+  with optional fixture creation.
 - [ ] Manual browser QA passes on staging URLs for USER, ARTIST, AGENCY_ADMIN,
   and SUPER_ADMIN.
 - [ ] Storage write rehearsal passes against staging object storage.
@@ -93,7 +101,10 @@ Use [STAGING_RELEASE_REHEARSAL.md](./STAGING_RELEASE_REHEARSAL.md).
 - [x] Prisma schema and migrations are present.
 - [x] Local `npm run db:prepare:local` creates/migrates/seeds a development DB.
 - [x] Local dev seed includes role accounts and rehearsal fixtures.
-- [ ] Staging QA fixtures are created separately from production data.
+- [x] Staging QA fixture creation is automated and guarded against accidental
+  production use.
+- [ ] Staging QA fixtures are created in the deployed staging database and
+  recorded in release notes.
 - [ ] Production bootstrap data is separated from local/staging seed data.
 - [ ] Rollback/restore owner and backup procedure are documented for production
   DB changes.
@@ -175,7 +186,8 @@ Current policy:
 3. Deploy to staging.
 4. Run staging migration deploy.
 5. Confirm staging health.
-6. Run exchange-rate, storage, and Stripe rehearsals against staging.
+6. Run `npm run staging:preflight` and `npm run staging:rehearsal` against
+   staging.
 7. Run manual role QA.
 8. Confirm fixture cleanup.
 9. Confirm deferred Solana status.

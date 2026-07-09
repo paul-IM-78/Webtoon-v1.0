@@ -6,6 +6,16 @@ This document defines disposable data needed for staging release QA. Staging
 fixtures must be easy to identify, safe to mutate, and separate from production
 records.
 
+Create or refresh the default fixture set with:
+
+```powershell
+$env:STAGING_FIXTURE_CONFIRM="create-staging-fixtures"
+npm run staging:fixtures
+```
+
+The script refuses to run unless the confirmation variable is set and the target
+environment looks like staging or local development.
+
 ## Fixture Naming
 
 Use these prefixes:

@@ -14,6 +14,13 @@ Related documents:
 ## 1. Staging Manual QA
 
 Use [MANUAL_QA_CHECKLIST.md](./MANUAL_QA_CHECKLIST.md) as the source checklist.
+Before browser QA, run:
+
+```powershell
+npm run staging:preflight
+$env:STAGING_FIXTURE_CONFIRM="create-staging-fixtures"
+npm run staging:fixtures
+```
 
 Required staging evidence:
 
@@ -34,7 +41,14 @@ Fixture requirements are defined in
 
 ## 2. Storage Switch Rehearsal
 
-Run the CLI check against the staging API with the real object storage provider:
+Run the combined rehearsal wrapper:
+
+```powershell
+npm run staging:rehearsal
+```
+
+Or run the storage-only CLI check against the staging API with the real object
+storage provider:
 
 ```powershell
 $env:API_BASE_URL="https://staging-api.example.invalid/api/v1"
