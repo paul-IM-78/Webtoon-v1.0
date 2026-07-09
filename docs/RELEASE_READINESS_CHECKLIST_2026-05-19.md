@@ -16,6 +16,7 @@ deferred Solana/KTN token issuance work.
 - [MANUAL_QA_CHECKLIST.md](./MANUAL_QA_CHECKLIST.md)
 - [STAGING_ENVIRONMENT.md](./STAGING_ENVIRONMENT.md)
 - [STAGING_RELEASE_REHEARSAL.md](./STAGING_RELEASE_REHEARSAL.md)
+- [STAGING_RELEASE_EVIDENCE.md](./STAGING_RELEASE_EVIDENCE.md)
 - [STAGING_QA_FIXTURES.md](./STAGING_QA_FIXTURES.md)
 - [OPS_AUDIT_RETENTION_POLICY.md](./OPS_AUDIT_RETENTION_POLICY.md)
 - [STORAGE_REHEARSAL.md](./STORAGE_REHEARSAL.md)
@@ -95,6 +96,8 @@ Use [STAGING_RELEASE_REHEARSAL.md](./STAGING_RELEASE_REHEARSAL.md).
 - [ ] AGENCY_ADMIN settlement queue visibility is verified with disposable
   staging fixtures.
 - [ ] Release notes include fixture IDs and cleanup status.
+- [ ] [STAGING_RELEASE_EVIDENCE.md](./STAGING_RELEASE_EVIDENCE.md) includes
+  the GitHub Actions run URL and staging rehearsal output.
 
 ## 5. Database And Seed Policy
 

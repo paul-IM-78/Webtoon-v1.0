@@ -9,6 +9,7 @@ Related documents:
 
 - [STAGING_ENVIRONMENT.md](./STAGING_ENVIRONMENT.md)
 - [STAGING_QA_FIXTURES.md](./STAGING_QA_FIXTURES.md)
+- [STAGING_RELEASE_EVIDENCE.md](./STAGING_RELEASE_EVIDENCE.md)
 - [CI_RELEASE_GATES.md](./CI_RELEASE_GATES.md)
 
 ## 1. Staging Manual QA
@@ -38,6 +39,8 @@ Do not use production author, reader, payment, or settlement records for this
 rehearsal. Use disposable staging fixtures and record IDs in the release notes.
 Fixture requirements are defined in
 [STAGING_QA_FIXTURES.md](./STAGING_QA_FIXTURES.md).
+Record the GitHub Actions run URL, fixture IDs, rehearsal output, and cleanup
+status in [STAGING_RELEASE_EVIDENCE.md](./STAGING_RELEASE_EVIDENCE.md).
 
 ## 2. Storage Switch Rehearsal
 
