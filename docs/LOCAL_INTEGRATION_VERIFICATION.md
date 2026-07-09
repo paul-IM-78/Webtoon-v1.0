@@ -23,7 +23,7 @@ npm run verify:local
 - Frontend: `http://localhost:3000`
 - Backend: `http://localhost:4000/api/v1`
 - PostgreSQL: `localhost:5433`
-- Redis: `localhost:6379`
+- Redis: `localhost:6380`
 
 The bundled `docker-compose.yml` now starts both PostgreSQL and Redis.
 

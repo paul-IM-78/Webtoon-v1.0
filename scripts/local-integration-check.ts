@@ -17,7 +17,7 @@ const DATABASE_URL =
   process.env.DATABASE_URL ??
   'postgresql://ktoon_admin:ktoon_secret@localhost:5433/ktoon_dev?schema=public';
 const REDIS_HOST = process.env.REDIS_HOST ?? 'localhost';
-const REDIS_PORT = Number(process.env.REDIS_PORT ?? 6379);
+const REDIS_PORT = Number(process.env.REDIS_PORT ?? 6380);
 const RUN_SMOKE = process.argv.includes('--smoke');
 
 function formatStatus(status: CheckStatus) {
@@ -295,7 +295,7 @@ async function main() {
       ? redis
       : {
           ...redis,
-          next: 'Start Redis on localhost:6379 or enable the Redis service in docker-compose.yml.',
+          next: 'Start Redis on localhost:6380 or set REDIS_PORT to the local Redis port.',
         },
   );
   results.push(await checkHttp('Backend health', `${API_BASE_URL}/health`));

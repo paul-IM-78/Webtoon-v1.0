@@ -8,6 +8,7 @@ import {
   Settings,
   Terminal,
   Home,
+  ClipboardCheck,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -25,6 +26,7 @@ export default function OpsLayout({ children }: { children: React.ReactNode }) {
     { name: "Transaction Logs", path: "/admin/ops/logs", icon: Terminal },
     { name: "Node Status", path: "/admin/ops/nodes", icon: Database },
     { name: "Security Alerts", path: "/admin/ops/alerts", icon: ShieldAlert },
+    { name: "Publication Review", path: "/admin/publication-requests", icon: ClipboardCheck },
     { name: "Settings", path: "/admin/ops/settings", icon: Settings },
   ];
 

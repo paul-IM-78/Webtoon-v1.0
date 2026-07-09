@@ -1,5 +1,8 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, Logger } from '@nestjs/common';
+import express from 'express';
+import { mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { AppModule } from './app.module.js';
 import { requestContextMiddleware } from './common/observability/request-context.middleware.js';
 
@@ -23,6 +26,10 @@ async function bootstrap(): Promise<void> {
   app.setGlobalPrefix('api/v1');
   app.use(requestContextMiddleware);
 
+  const uploadsRoot = resolve(process.cwd(), process.env.UPLOADS_DIR ?? 'uploads');
+  mkdirSync(uploadsRoot, { recursive: true });
+  app.use('/uploads', express.static(uploadsRoot));
+
   // Enable CORS
   app.enableCors({
     origin: process.env.CORS_ORIGIN ?? '*',
@@ -30,7 +37,7 @@ async function bootstrap(): Promise<void> {
     credentials: true,
   });
 
-  // Global validation pipe — validates DTOs using class-validator decorators
+  // Global validation pipe validates DTOs using class-validator decorators.
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true, // Strip properties not in DTO
@@ -46,10 +53,11 @@ async function bootstrap(): Promise<void> {
   await app.listen(port);
 
   logger.log(`==============================================`);
-  logger.log(`  Web3 Transaction Management System`);
+  logger.log(`  K-TOON API Server`);
   logger.log(`  Environment: ${process.env.NODE_ENV ?? 'development'}`);
   logger.log(`  Listening on: http://0.0.0.0:${port}`);
   logger.log(`  API Base:     http://0.0.0.0:${port}/api/v1`);
+  logger.log(`  Uploads:      ${uploadsRoot}`);
   logger.log(`==============================================`);
 }
 

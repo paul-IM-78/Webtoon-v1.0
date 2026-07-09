@@ -71,6 +71,13 @@ enum EpisodeAccessType {
   PAID
 }
 
+enum PublicationRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
 /// KTN 거래 유형 (온체인/오프체인 겸용)
 enum KtnTransactionType {
   REFUND
@@ -113,6 +120,8 @@ model User {
   episodeCommentLikes EpisodeCommentLike[]
   seriesReviews       SeriesReview[]
   seriesReviewLikes   SeriesReviewLike[]
+  publicationRequests SeriesPublicationRequest[] @relation("PublicationRequester")
+  publicationReviews  SeriesPublicationRequest[] @relation("PublicationReviewer")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -263,10 +272,11 @@ model Series {
   artistGroup   ArtistGroup @relation(fields: [artistGroupId], references: [id])
 
   // ── 관계 ──
-  episodes  Episode[]
-  genres    Genre[]
-  favorites Favorite[]
-  reviews   SeriesReview[]
+  episodes            Episode[]
+  genres              Genre[]
+  favorites           Favorite[]
+  reviews             SeriesReview[]
+  publicationRequests SeriesPublicationRequest[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -309,6 +319,31 @@ model Episode {
 
   @@unique([seriesId, episodeNumber])
   @@index([seriesId])
+}
+
+model SeriesPublicationRequest {
+  id       String @id @default(cuid())
+  seriesId String
+  series   Series @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+
+  requesterId String
+  requester   User   @relation("PublicationRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+
+  reviewerId String?
+  reviewer   User?   @relation("PublicationReviewer", fields: [reviewerId], references: [id])
+
+  status    PublicationRequestStatus @default(PENDING)
+  checklist Json?
+  reason    String?
+
+  reviewedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([seriesId])
+  @@index([requesterId])
+  @@index([reviewerId])
+  @@index([status, createdAt])
 }
 
 model EpisodeImage {

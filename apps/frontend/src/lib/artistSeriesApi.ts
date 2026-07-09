@@ -53,6 +53,94 @@ export interface ArtistManagedSeries {
   updatedAt: string;
 }
 
+export interface ArtistEpisodeImage {
+  id?: string;
+  url: string;
+  storageKey: string | null;
+  sortOrder: number;
+  width: number | null;
+  height: number | null;
+}
+
+export interface ArtistManagedEpisode {
+  id: string;
+  seriesId: string;
+  episodeNumber: number;
+  title: string;
+  accessType: "FREE" | "PAID";
+  priceFiat: number | null;
+  priceKtn: number | null;
+  imagePrefix: string | null;
+  publishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  imageCount: number;
+  images: ArtistEpisodeImage[];
+}
+
+export interface ArtistReadinessItem {
+  key: string;
+  ok: boolean;
+  detail?: string;
+}
+
+export interface ArtistPublicationReadiness {
+  seriesId: string;
+  status: string;
+  isReady: boolean;
+  items: ArtistReadinessItem[];
+}
+
+export interface ArtistEpisodeListResponse {
+  series: {
+    id: string;
+    title: string;
+    status: string;
+    artistGroup: { id: string; name: string };
+  };
+  readiness: ArtistPublicationReadiness;
+  publicationRequest: PublicationRequest | null;
+  episodes: ArtistManagedEpisode[];
+}
+
+export interface ArtistEpisodePayload {
+  episodeNumber: number;
+  title: string;
+  accessType: "FREE" | "PAID";
+  priceFiat?: number | null;
+  priceKtn?: number | null;
+  imagePrefix?: string | null;
+  publishedAt?: string | null;
+  clearPublishedAt?: boolean;
+  images?: Array<Omit<ArtistEpisodeImage, "id">>;
+}
+
+export interface PublicationRequest {
+  id: string;
+  status: string;
+  reason: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  checklist: unknown;
+  series: {
+    id: string;
+    title: string;
+    status: string;
+    artistGroup: { id: string; name: string };
+  };
+  requester: {
+    id: string;
+    nickname: string;
+    email: string;
+  };
+  reviewer: {
+    id: string;
+    nickname: string;
+    email: string;
+  } | null;
+}
+
 export interface ArtistSeriesListResponse {
   artist: ArtistSeriesOwner;
   series: ArtistManagedSeries[];
@@ -110,6 +198,158 @@ export async function updateArtistSeries(
     {
       method: "PATCH",
       body: JSON.stringify(payload),
+    },
+  );
+}
+
+export async function fetchArtistEpisodes(session: AuthSession, seriesId: string) {
+  return fetchArtistApi<ArtistEpisodeListResponse>(
+    `/artist/series/${encodeURIComponent(seriesId)}/episodes`,
+    session,
+  );
+}
+
+export async function fetchArtistEpisodeDetail(
+  session: AuthSession,
+  seriesId: string,
+  episodeId: string,
+) {
+  return fetchArtistApi<ArtistManagedEpisode>(
+    `/artist/series/${encodeURIComponent(seriesId)}/episodes/${encodeURIComponent(episodeId)}`,
+    session,
+  );
+}
+
+export async function createArtistEpisode(
+  session: AuthSession,
+  seriesId: string,
+  payload: ArtistEpisodePayload,
+) {
+  return fetchArtistApi<ArtistManagedEpisode>(
+    `/artist/series/${encodeURIComponent(seriesId)}/episodes`,
+    session,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export async function updateArtistEpisode(
+  session: AuthSession,
+  seriesId: string,
+  episodeId: string,
+  payload: Partial<ArtistEpisodePayload>,
+) {
+  return fetchArtistApi<ArtistManagedEpisode>(
+    `/artist/series/${encodeURIComponent(seriesId)}/episodes/${encodeURIComponent(episodeId)}`,
+    session,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export async function replaceArtistEpisodeImages(
+  session: AuthSession,
+  seriesId: string,
+  episodeId: string,
+  images: Array<Omit<ArtistEpisodeImage, "id">>,
+) {
+  return fetchArtistApi<ArtistManagedEpisode>(
+    `/artist/series/${encodeURIComponent(seriesId)}/episodes/${encodeURIComponent(episodeId)}/images`,
+    session,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ images }),
+    },
+  );
+}
+
+export async function uploadArtistEpisodeImage(
+  session: AuthSession,
+  seriesId: string,
+  episodeId: string,
+  file: File,
+) {
+  const body = new FormData();
+  body.append("file", file);
+
+  const response = await fetch(
+    apiUrl(
+      `/artist/series/${encodeURIComponent(seriesId)}/episodes/${encodeURIComponent(episodeId)}/images/upload`,
+    ),
+    {
+      method: "POST",
+      headers: authHeaders(session),
+      body,
+    },
+  );
+  const payload = (await response.json().catch(() => ({}))) as ApiEnvelope<ArtistManagedEpisode>;
+
+  if (!response.ok || payload.success === false) {
+    throw new Error(payload.message || `Artist image upload failed: ${response.status}`);
+  }
+
+  if (payload.data === undefined) {
+    throw new Error("Artist image upload response did not include data.");
+  }
+
+  return payload.data;
+}
+
+export async function requestArtistPublication(
+  session: AuthSession,
+  seriesId: string,
+  note?: string,
+) {
+  return fetchArtistApi<PublicationRequest>(
+    `/artist/series/${encodeURIComponent(seriesId)}/publication-requests`,
+    session,
+    {
+      method: "POST",
+      body: JSON.stringify({ note }),
+    },
+  );
+}
+
+export async function fetchPublicationRequests(
+  session: AuthSession,
+  status = "PENDING",
+) {
+  return fetchArtistApi<PublicationRequest[]>(
+    `/admin/publication-requests?status=${encodeURIComponent(status)}`,
+    session,
+  );
+}
+
+export async function approvePublicationRequest(
+  session: AuthSession,
+  requestId: string,
+  reason?: string,
+) {
+  return fetchArtistApi<PublicationRequest>(
+    `/admin/publication-requests/${encodeURIComponent(requestId)}/approve`,
+    session,
+    {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    },
+  );
+}
+
+export async function rejectPublicationRequest(
+  session: AuthSession,
+  requestId: string,
+  reason: string,
+) {
+  return fetchArtistApi<PublicationRequest>(
+    `/admin/publication-requests/${encodeURIComponent(requestId)}/reject`,
+    session,
+    {
+      method: "POST",
+      body: JSON.stringify({ reason }),
     },
   );
 }

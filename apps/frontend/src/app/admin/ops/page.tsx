@@ -321,6 +321,11 @@ export default function OpsPage() {
           title="Run watchdog"
           body="Trigger recovery scans and inspect recent run history."
         />
+        <OpsLink
+          href="/admin/publication-requests"
+          title="Publication review"
+          body="Approve or reject artist publication requests with audit logs."
+        />
       </div>
     </div>
   );

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, Edit3, Plus, RefreshCw } from "lucide-react";
+import { AlertCircle, BookOpen, Edit3, Plus, RefreshCw } from "lucide-react";
 import GlobalNavigationBar from "@/components/GlobalNavigationBar";
 import { useI18n } from "@/i18n/I18nProvider";
 import { useAuthSession } from "@/hooks/useAuthSession";
@@ -141,6 +141,13 @@ export default function ArtistSeriesListPage() {
                   >
                     <Edit3 className="h-4 w-4" />
                     {t("artist.series.editSeries")}
+                  </Link>
+                  <Link
+                    href={`/artist/workbench/series/${series.id}/episodes`}
+                    className="inline-flex items-center gap-2 rounded-md border border-white/10 px-3 py-2 text-sm font-bold text-white/70 transition hover:border-primary/40 hover:text-white"
+                  >
+                    <BookOpen className="h-4 w-4" />
+                    Episodes
                   </Link>
                   <Link
                     href={`/webtoon/${series.id}`}
