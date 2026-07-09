@@ -29,6 +29,7 @@ export interface EpisodeFixture {
   accessType?: 'FREE' | 'PAID';
   isFree?: boolean;
   priceKtn?: number;
+  priceFiat?: number | null;
 }
 
 export interface SeriesFixture {
@@ -37,6 +38,7 @@ export interface SeriesFixture {
   episodes: EpisodeFixture[];
   firstFreeEpisode: EpisodeFixture;
   latestEpisode: EpisodeFixture;
+  firstPaidEpisode: EpisodeFixture;
 }
 
 const AUTH_SESSION_KEY = 'ktoon.auth.session';
@@ -124,9 +126,17 @@ export async function loadSeriesFixture(
   const latestEpisode = [...episodes].sort(
     (a, b) => episodeNumber(b) - episodeNumber(a),
   )[0];
+  const firstPaidEpisode =
+    sorted.find(
+      (episode) =>
+        episode.accessType === 'PAID' ||
+        episode.isFree === false ||
+        Boolean(episode.priceKtn && episode.priceKtn > 0),
+    );
 
   expect(firstFreeEpisode, `${title} should have at least one episode`).toBeTruthy();
   expect(latestEpisode, `${title} should have a latest episode`).toBeTruthy();
+  expect(firstPaidEpisode, `${title} should have at least one paid episode`).toBeTruthy();
 
   return {
     id: String(detailPayload.webtoon?.id ?? series.id),
@@ -134,5 +144,6 @@ export async function loadSeriesFixture(
     episodes,
     firstFreeEpisode,
     latestEpisode,
+    firstPaidEpisode,
   } satisfies SeriesFixture;
 }

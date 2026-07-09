@@ -220,13 +220,13 @@ export class PaymentController {
     @Query('offset') offset?: string,
   ): Promise<{
     success: boolean;
-    data: Payment[];
+    data: unknown;
   }> {
     const payments = await this.paymentService.getPaymentHistory(user.id, {
       limit: limit ? parseInt(limit, 10) : undefined,
       offset: offset ? parseInt(offset, 10) : undefined,
     });
-    return { success: true, data: payments };
+    return { success: true, data: this.toJsonSafe(payments) };
   }
 
   @Get('history/:userId')
@@ -236,21 +236,29 @@ export class PaymentController {
     @Query('offset') offset?: string,
   ): Promise<{
     success: boolean;
-    data: Payment[];
+    data: unknown;
   }> {
     const payments = await this.paymentService.getPaymentHistory(userId, {
       limit: limit ? parseInt(limit, 10) : undefined,
       offset: offset ? parseInt(offset, 10) : undefined,
     });
-    return { success: true, data: payments };
+    return { success: true, data: this.toJsonSafe(payments) };
   }
 
   @Get(':id')
   async getPaymentById(@Param('id') id: string): Promise<{
     success: boolean;
-    data: Payment;
+    data: unknown;
   }> {
     const payment = await this.paymentService.getPaymentById(id);
-    return { success: true, data: payment };
+    return { success: true, data: this.toJsonSafe(payment) };
+  }
+
+  private toJsonSafe(value: unknown) {
+    return JSON.parse(
+      JSON.stringify(value, (_key, item) =>
+        typeof item === 'bigint' ? item.toString() : item,
+      ),
+    );
   }
 }

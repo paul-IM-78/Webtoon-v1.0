@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { jest } from '@jest/globals';
-import { UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { PaymentService } from './payment.service.js';
 
 function stripeSignature(rawBody: Buffer, secret: string, timestamp = 1_700_000_000) {
@@ -14,14 +14,27 @@ function stripeSignature(rawBody: Buffer, secret: string, timestamp = 1_700_000_
 describe('PaymentService Stripe webhook handling', () => {
   const originalEnv = process.env;
   const prisma = {
+    episode: {
+      findUnique: jest.fn(),
+    },
     payment: {
+      create: jest.fn(),
+      findMany: jest.fn(),
       findUnique: jest.fn(),
       findFirst: jest.fn(),
       update: jest.fn(),
     },
+    user: {
+      findUnique: jest.fn(),
+      update: jest.fn(),
+    },
+    ktnTransaction: {
+      create: jest.fn(),
+    },
     opsSetting: {
       findUnique: jest.fn(),
     },
+    $transaction: jest.fn(),
   };
   const exchangeRateService = {};
   const opsAuditService = {
@@ -117,5 +130,80 @@ describe('PaymentService Stripe webhook handling', () => {
         Buffer.from('{}'),
       ),
     ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('returns an already completed external payment without mutating it', async () => {
+    const completedPayment = {
+      id: 'payment_completed',
+      externalTxId: 'pix_payment_completed',
+      method: 'CASH',
+      status: 'COMPLETED',
+    };
+    prisma.payment.findFirst.mockResolvedValue(completedPayment);
+
+    await expect(
+      service.confirmExternalPayment({
+        externalTxId: 'pix_payment_completed',
+        status: 'COMPLETED',
+      }),
+    ).resolves.toEqual(completedPayment);
+
+    expect(prisma.payment.update).not.toHaveBeenCalled();
+  });
+
+  it('handles duplicate completed Stripe webhook without updating payment again', async () => {
+    const payload = {
+      type: 'checkout.session.completed',
+      data: {
+        object: {
+          id: 'cs_completed_123',
+          metadata: { paymentId: 'payment_completed' },
+        },
+      },
+    };
+    const rawBody = Buffer.from(JSON.stringify(payload));
+    const completedPayment = {
+      id: 'payment_completed',
+      externalTxId: 'cs_completed_123',
+      status: 'COMPLETED',
+    };
+    prisma.payment.findUnique.mockResolvedValue(completedPayment);
+
+    await expect(
+      service.handleStripeWebhook(
+        payload,
+        stripeSignature(rawBody, 'whsec_test_secret'),
+        rawBody,
+      ),
+    ).resolves.toEqual(completedPayment);
+
+    expect(prisma.payment.update).not.toHaveBeenCalled();
+  });
+
+  it('blocks duplicate completed episode purchase before creating a new payment', async () => {
+    prisma.episode.findUnique.mockResolvedValue({
+      id: 'episode_paid',
+      title: 'Paid episode',
+      accessType: 'PAID',
+      priceKtn: 5,
+      priceFiat: 1.99,
+      series: { title: 'Series' },
+    });
+    prisma.user.findUnique.mockResolvedValue({
+      id: 'user_1',
+      ktnBalance: { lessThan: jest.fn().mockReturnValue(false) },
+    });
+    prisma.payment.findFirst.mockResolvedValue({
+      id: 'payment_existing',
+      status: 'COMPLETED',
+    });
+
+    await expect(
+      service.purchaseEpisode('user_1', 'episode_paid', 'KTN'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(prisma.payment.create).not.toHaveBeenCalled();
+    expect(prisma.user.update).not.toHaveBeenCalled();
+    expect(prisma.ktnTransaction.create).not.toHaveBeenCalled();
   });
 });

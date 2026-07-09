@@ -1153,6 +1153,238 @@ components:
           type: object
           additionalProperties: true
       additionalProperties: true
+    Comment:
+      type: object
+      properties:
+        id:
+          type: string
+        episodeId:
+          type: string
+        parentId:
+          type: string
+          nullable: true
+        content:
+          type: string
+        isHidden:
+          type: boolean
+        likeCount:
+          type: integer
+        likedByMe:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        author:
+          type: object
+          additionalProperties: true
+      additionalProperties: true
+    CommentListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Comment"
+        pagination:
+          type: object
+          additionalProperties: true
+      additionalProperties: true
+    Review:
+      type: object
+      properties:
+        id:
+          type: string
+        seriesId:
+          type: string
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        content:
+          type: string
+          nullable: true
+        isHidden:
+          type: boolean
+        likeCount:
+          type: integer
+        likedByMe:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        author:
+          type: object
+          additionalProperties: true
+      additionalProperties: true
+    ReviewListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Review"
+        summary:
+          type: object
+          additionalProperties: true
+        pagination:
+          type: object
+          additionalProperties: true
+      additionalProperties: true
+    ArtistSeriesPayload:
+      type: object
+      properties:
+        title:
+          type: string
+        slug:
+          type: string
+          nullable: true
+        artistGroupId:
+          type: string
+        shortDescription:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        coverImageUrl:
+          type: string
+          nullable: true
+        bannerImageUrl:
+          type: string
+          nullable: true
+        originalLang:
+          $ref: "#/components/schemas/Language"
+        updateDay:
+          type: string
+          enum: [MON, TUE, WED, THU, FRI, SAT, SUN, IRREGULAR]
+          nullable: true
+        ageRating:
+          type: string
+          nullable: true
+        isWaitFree:
+          type: boolean
+        genres:
+          type: array
+          items:
+            type: string
+        seoTitle:
+          type: string
+          nullable: true
+        seoDescription:
+          type: string
+          nullable: true
+    ArtistEpisodeImagePayload:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          format: uri
+        storageKey:
+          type: string
+          nullable: true
+        sortOrder:
+          type: integer
+        width:
+          type: integer
+          nullable: true
+        height:
+          type: integer
+          nullable: true
+    ArtistEpisodePayload:
+      type: object
+      properties:
+        episodeNumber:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+        accessType:
+          $ref: "#/components/schemas/EpisodeAccessType"
+        priceFiat:
+          type: number
+          nullable: true
+        priceKtn:
+          type: number
+          nullable: true
+        imagePrefix:
+          type: string
+          nullable: true
+        publishedAt:
+          type: string
+          nullable: true
+        clearPublishedAt:
+          type: boolean
+        images:
+          type: array
+          items:
+            $ref: "#/components/schemas/ArtistEpisodeImagePayload"
+    ArtistEpisodeUploadIntent:
+      type: object
+      properties:
+        provider:
+          type: string
+          enum: [local, s3, r2]
+        storageKey:
+          type: string
+        url:
+          type: string
+          format: uri
+        uploadUrl:
+          type: string
+          format: uri
+          nullable: true
+        method:
+          type: string
+          enum: [PUT, POST]
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        uploadEndpoint:
+          type: string
+          nullable: true
+    PublicationRequest:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [PENDING, APPROVED, REJECTED]
+        reason:
+          type: string
+          nullable: true
+        checklist:
+          type: object
+          additionalProperties: true
+        series:
+          type: object
+          additionalProperties: true
+        requester:
+          type: object
+          additionalProperties: true
+        reviewer:
+          type: object
+          nullable: true
+          additionalProperties: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      additionalProperties: true
     DataEnvelope:
       allOf:
         - $ref: "#/components/schemas/SuccessBoolean"
@@ -1314,11 +1546,32 @@ paths:
           in: query
           schema:
             $ref: "#/components/schemas/SeriesStatus"
+        - name: updateDay
+          in: query
+          schema:
+            type: string
+            enum: [MON, TUE, WED, THU, FRI, SAT, SUN, IRREGULAR]
+        - name: isFeatured
+          in: query
+          schema:
+            type: boolean
+        - name: isWaitFree
+          in: query
+          schema:
+            type: boolean
+        - name: hasFreeEpisode
+          in: query
+          schema:
+            type: boolean
+        - name: excludeDraft
+          in: query
+          schema:
+            type: boolean
         - name: sortBy
           in: query
           schema:
             type: string
-            enum: [latest, popular, rating]
+            enum: [latest, popular, rating, new, favorite]
         - name: page
           in: query
           schema:
@@ -1346,6 +1599,55 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Genre"
+  /webtoons/ranking:
+    get:
+      tags: [Webtoon]
+      operationId: getWebtoonRanking
+      summary: Get metric-based webtoon ranking
+      parameters:
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [popular, favorite, rating, new, paid]
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum: [all]
+        - $ref: "#/components/parameters/LimitParam"
+      responses:
+        "200":
+          description: Ranking response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  period:
+                    type: string
+                  limit:
+                    type: integer
+                  items:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: "#/components/schemas/WebtoonCard"
+                        - type: object
+                          properties:
+                            rank:
+                              type: integer
+                            score:
+                              type: string
+                            scoreLabel:
+                              type: string
+                  metadata:
+                    type: object
+                    additionalProperties: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
   /webtoons:
     get:
       tags: [Webtoon]
@@ -1402,6 +1704,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EpisodeImagesResponse"
+        "403":
+          description: Paid episode access requires a completed purchase for the authenticated user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "404":
           $ref: "#/components/responses/NotFound"
   /webtoons/history:
@@ -1447,6 +1755,399 @@ paths:
                 $ref: "#/components/schemas/ReadHistoryEntity"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /episodes/{episodeId}/comments:
+    get:
+      tags: [Webtoon]
+      operationId: listEpisodeComments
+      summary: List comments for an episode
+      description: Optional bearer token is used to calculate likedByMe.
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - $ref: "#/components/parameters/LimitParam"
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [latest, popular]
+      responses:
+        "200":
+          description: Episode comment list.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentListResponse"
+    post:
+      tags: [Webtoon]
+      operationId: createEpisodeComment
+      summary: Create an episode comment
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content:
+                  type: string
+      responses:
+        "201":
+          description: Created comment.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Comment"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /comments/{commentId}:
+    patch:
+      tags: [Webtoon]
+      operationId: updateComment
+      summary: Update own comment
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: commentId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content:
+                  type: string
+      responses:
+        "200":
+          description: Updated comment.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Comment"
+    delete:
+      tags: [Webtoon]
+      operationId: deleteComment
+      summary: Delete own comment
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: commentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Deletion result.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /comments/{commentId}/like:
+    post:
+      tags: [Webtoon]
+      operationId: likeComment
+      summary: Like a comment
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: commentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: Like result.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    delete:
+      tags: [Webtoon]
+      operationId: unlikeComment
+      summary: Remove comment like
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: commentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Unlike result.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /comments/{commentId}/hide:
+    patch:
+      tags: [Admin]
+      operationId: hideComment
+      summary: Hide or unhide a comment
+      description: Requires role SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: commentId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [isHidden]
+              properties:
+                isHidden:
+                  type: boolean
+      responses:
+        "200":
+          description: Updated moderation state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Comment"
+  /series/{seriesId}/reviews:
+    get:
+      tags: [Webtoon]
+      operationId: listSeriesReviews
+      summary: List reviews for a series
+      description: Optional bearer token is used to calculate likedByMe.
+      parameters:
+        - name: seriesId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - $ref: "#/components/parameters/LimitParam"
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [latest, popular, ratingHigh, ratingLow]
+      responses:
+        "200":
+          description: Series review list.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewListResponse"
+    post:
+      tags: [Webtoon]
+      operationId: createSeriesReview
+      summary: Create a series review
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: seriesId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rating]
+              properties:
+                rating:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                content:
+                  type: string
+      responses:
+        "201":
+          description: Created review.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Review"
+  /series/{seriesId}/reviews/me:
+    get:
+      tags: [Webtoon]
+      operationId: getMySeriesReview
+      summary: Get current user's review for a series
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: seriesId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Current user's review or null.
+          content:
+            application/json:
+              schema:
+                nullable: true
+                allOf:
+                  - $ref: "#/components/schemas/Review"
+  /reviews/{reviewId}:
+    patch:
+      tags: [Webtoon]
+      operationId: updateReview
+      summary: Update own review
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: reviewId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                rating:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                content:
+                  type: string
+      responses:
+        "200":
+          description: Updated review.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Review"
+    delete:
+      tags: [Webtoon]
+      operationId: deleteReview
+      summary: Delete own review
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: reviewId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Deletion result.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /reviews/{reviewId}/like:
+    post:
+      tags: [Webtoon]
+      operationId: likeReview
+      summary: Like a review
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: reviewId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: Like result.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    delete:
+      tags: [Webtoon]
+      operationId: unlikeReview
+      summary: Remove review like
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: reviewId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Unlike result.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /reviews/{reviewId}/hide:
+    patch:
+      tags: [Admin]
+      operationId: hideReview
+      summary: Hide or unhide a review
+      description: Requires role SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: reviewId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [isHidden]
+              properties:
+                isHidden:
+                  type: boolean
+      responses:
+        "200":
+          description: Updated moderation state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Review"
   /library/summary/me:
     get:
       tags: [Library]
@@ -2958,6 +3659,517 @@ paths:
       responses:
         "200":
           description: Artist settlement payout summary and list.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataEnvelope"
+  /artist/series:
+    get:
+      tags: [Artist]
+      operationId: listArtistSeries
+      summary: List current artist's managed series
+      description: Requires role ARTIST.
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Artist-owned series list.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataEnvelope"
+    post:
+      tags: [Artist]
+      operationId: createArtistSeries
+      summary: Create an artist-managed series
+      description: Requires role ARTIST.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArtistSeriesPayload"
+      responses:
+        "201":
+          description: Created artist series.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataEnvelope"
+  /artist/series/{seriesId}:
+    get:
+      tags: [Artist]
+      operationId: getArtistSeries
+      summary: Get an artist-managed series
+      description: Requires role ARTIST and ownership of the series.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: seriesId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Artist series detail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataEnvelope"
+    patch:
+      tags: [Artist]
+      operationId: updateArtistSeries
+      summary: Update an artist-managed series
+      description: Requires role ARTIST and ownership of the series.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: seriesId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArtistSeriesPayload"
+      responses:
+        "200":
+          description: Updated artist series.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataEnvelope"
+  /artist/series/{seriesId}/episodes:
+    get:
+      tags: [Artist]
+      operationId: listArtistEpisodes
+      summary: List artist-managed episodes
+      description: Requires role ARTIST and ownership of the series.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: seriesId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Episode list with readiness metadata.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataEnvelope"
+    post:
+      tags: [Artist]
+      operationId: createArtistEpisode
+      summary: Create an artist-managed episode
+      description: Requires role ARTIST and ownership of the series.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: seriesId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArtistEpisodePayload"
+      responses:
+        "201":
+          description: Created episode.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataEnvelope"
+  /artist/series/{seriesId}/episodes/{episodeId}:
+    get:
+      tags: [Artist]
+      operationId: getArtistEpisode
+      summary: Get an artist-managed episode
+      description: Requires role ARTIST and ownership of the series.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: seriesId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Episode detail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataEnvelope"
+    patch:
+      tags: [Artist]
+      operationId: updateArtistEpisode
+      summary: Update an artist-managed episode
+      description: Requires role ARTIST and ownership of the series.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: seriesId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArtistEpisodePayload"
+      responses:
+        "200":
+          description: Updated episode.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataEnvelope"
+  /artist/series/{seriesId}/episodes/{episodeId}/images:
+    patch:
+      tags: [Artist]
+      operationId: replaceArtistEpisodeImages
+      summary: Replace an episode image URL list
+      description: Requires role ARTIST and ownership of the series.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: seriesId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [images]
+              properties:
+                images:
+                  type: array
+                  maxItems: 200
+                  items:
+                    $ref: "#/components/schemas/ArtistEpisodeImagePayload"
+      responses:
+        "200":
+          description: Updated episode with image list.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataEnvelope"
+  /artist/series/{seriesId}/episodes/{episodeId}/images/upload:
+    post:
+      tags: [Artist]
+      operationId: uploadArtistEpisodeImage
+      summary: Upload and register a local episode image
+      description: Requires role ARTIST. Used when object storage provider is local.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: seriesId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: Updated episode after local upload.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataEnvelope"
+  /artist/series/{seriesId}/episodes/{episodeId}/images/upload-intents:
+    post:
+      tags: [Artist]
+      operationId: createArtistEpisodeUploadIntent
+      summary: Create an episode image upload intent
+      description: Requires role ARTIST. Returns presigned PUT data for S3/R2 or local upload metadata.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: seriesId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [filename, contentType]
+              properties:
+                filename:
+                  type: string
+                contentType:
+                  type: string
+                size:
+                  type: number
+      responses:
+        "201":
+          description: Upload intent.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/ArtistEpisodeUploadIntent"
+  /artist/series/{seriesId}/episodes/{episodeId}/images/register:
+    post:
+      tags: [Artist]
+      operationId: registerArtistEpisodeUploadedImage
+      summary: Register an object-storage uploaded episode image
+      description: Requires role ARTIST. Called after a successful S3/R2 presigned PUT.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: seriesId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/ArtistEpisodeImagePayload"
+                - required: [url, storageKey]
+      responses:
+        "201":
+          description: Updated episode after object registration.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataEnvelope"
+  /artist/series/{seriesId}/readiness:
+    get:
+      tags: [Artist]
+      operationId: getArtistPublicationReadiness
+      summary: Get publication readiness for a series
+      description: Requires role ARTIST and ownership of the series.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: seriesId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Readiness checklist.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataEnvelope"
+  /artist/series/{seriesId}/publication-requests:
+    post:
+      tags: [Artist]
+      operationId: requestArtistPublication
+      summary: Request publication review for a series
+      description: Requires role ARTIST and ownership of the series.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: seriesId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note:
+                  type: string
+      responses:
+        "201":
+          description: Publication request.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/PublicationRequest"
+  /admin/publication-requests:
+    get:
+      tags: [Admin]
+      operationId: listPublicationRequests
+      summary: List publication review requests
+      description: Requires role SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [PENDING, APPROVED, REJECTED]
+      responses:
+        "200":
+          description: Publication request list.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/PublicationRequest"
+  /admin/publication-requests/{requestId}:
+    get:
+      tags: [Admin]
+      operationId: getPublicationRequest
+      summary: Get a publication review request
+      description: Requires role SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Publication request detail.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessBoolean"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/PublicationRequest"
+  /admin/publication-requests/{requestId}/approve:
+    post:
+      tags: [Admin]
+      operationId: approvePublicationRequest
+      summary: Approve a publication request
+      description: Requires role SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+      responses:
+        "201":
+          description: Approved publication request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataEnvelope"
+  /admin/publication-requests/{requestId}/reject:
+    post:
+      tags: [Admin]
+      operationId: rejectPublicationRequest
+      summary: Reject a publication request
+      description: Requires role SUPER_ADMIN.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+      responses:
+        "201":
+          description: Rejected publication request.
           content:
             application/json:
               schema:

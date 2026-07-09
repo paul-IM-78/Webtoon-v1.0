@@ -6,13 +6,16 @@ import {
   Body,
   Param,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import { WebtoonService } from './webtoon.service.js';
 import type { SeriesStatus, UpdateDay } from '@prisma/client';
 import { AuthGuard } from '../../common/auth/auth.guard.js';
 import { CurrentUser } from '../../common/auth/current-user.decorator.js';
 import type { AuthenticatedUser } from '../../common/auth/auth.types.js';
+import { AuthTokenService } from '../../common/auth/auth-token.service.js';
 
 const rankingTypes = ['popular', 'favorite', 'rating', 'new', 'paid'] as const;
 type RankingType = (typeof rankingTypes)[number];
@@ -106,7 +109,10 @@ function parseSearchSort(
 
 @Controller('webtoons')
 export class WebtoonController {
-  constructor(private readonly webtoonService: WebtoonService) {}
+  constructor(
+    private readonly webtoonService: WebtoonService,
+    private readonly authTokenService: AuthTokenService,
+  ) {}
 
   // ===========================================================================
   // 검색 및 필터링 엔드포인트
@@ -193,8 +199,13 @@ export class WebtoonController {
   async getEpisode(
     @Param('seriesId') seriesId: string,
     @Param('episodeId') episodeId: string,
+    @Req() request?: Request,
   ) {
-    return this.webtoonService.getEpisodeImages(seriesId, episodeId);
+    return this.webtoonService.getEpisodeImages(
+      seriesId,
+      episodeId,
+      this.getOptionalUser(request)?.id,
+    );
   }
 
   @Post('history')
@@ -222,5 +233,16 @@ export class WebtoonController {
       episodeId,
       scrollPosition,
     );
+  }
+
+  private getOptionalUser(request: Request | undefined) {
+    const authHeader = request?.header('authorization');
+    if (!authHeader?.startsWith('Bearer ')) return null;
+
+    try {
+      return this.authTokenService.verify(authHeader.slice(7).trim());
+    } catch {
+      return null;
+    }
   }
 }

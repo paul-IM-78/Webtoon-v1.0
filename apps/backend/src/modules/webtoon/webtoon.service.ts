@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   ArtistGroup,
@@ -563,7 +568,7 @@ export class WebtoonService {
     };
   }
 
-  async getEpisodeImages(seriesId: string, episodeId: string) {
+  async getEpisodeImages(seriesId: string, episodeId: string, userId?: string) {
     const episode = await this.prisma.episode.findFirst({
       where: {
         seriesId,
@@ -580,6 +585,25 @@ export class WebtoonService {
 
     if (!episode) {
       throw new NotFoundException('Episode not found');
+    }
+
+    if (episode.accessType === 'PAID') {
+      if (!userId) {
+        throw new ForbiddenException('Purchase is required to view this episode.');
+      }
+
+      const completedPayment = await this.prisma.payment.findFirst({
+        where: {
+          episodeId: episode.id,
+          userId,
+          status: 'COMPLETED',
+        },
+        select: { id: true },
+      });
+
+      if (!completedPayment) {
+        throw new ForbiddenException('Purchase is required to view this episode.');
+      }
     }
 
     const imageUrls = episode.images.map((image) => image.url);

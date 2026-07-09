@@ -127,22 +127,38 @@ next command to try.
 - Settlement API permissions match the role policy.
 - Operational stats API permissions match the role policy.
 
-## Current Known Blocker
+## Latest Local Verification
 
-As of 2026-05-18, the last local run was blocked because Docker Desktop was not
-running. PostgreSQL at `localhost:5433` was unavailable, so the backend exited
-during Prisma startup with `ECONNREFUSED`.
+As of 2026-07-09, Docker, PostgreSQL, Redis, MinIO, backend, and frontend were
+available locally. The following checks passed:
 
-To recover:
+```powershell
+$env:FRONTEND_URL="http://localhost:3000"
+$env:API_BASE_URL="http://localhost:4000/api/v1"
+npm run test:e2e
+```
+
+Result: 5 Playwright tests passed, covering discovery, reader access, purchase
+sheet display, artist workbench access control, and artist image upload to
+viewer rendering.
+
+The automatic CI wrapper also passed on isolated ports:
+
+```powershell
+$env:FRONTEND_PORT="3107"
+$env:BACKEND_PORT="4107"
+$env:FRONTEND_URL="http://localhost:3107"
+$env:API_BASE_URL="http://localhost:4107/api/v1"
+npm run test:e2e:ci
+```
+
+The wrapper ran database prepare, migrations, Prisma generate, seed, backend
+build, frontend build, server startup, and the Playwright suite.
+
+If this later fails again, recover with:
 
 ```powershell
 docker compose up -d
 npm run db:prepare:local
 npm run verify:local:preflight
-```
-
-Then start the backend and frontend servers and run:
-
-```powershell
-npm run verify:local
 ```

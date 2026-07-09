@@ -167,6 +167,81 @@ A storage rehearsal is ready for rollout when:
 - `STORAGE_REHEARSAL_WRITE=true` uploads the test object with a 2xx response.
 - Public/CDN URL responds with 2xx/3xx when public access is expected.
 - Optional registration returns successfully on a staging rehearsal episode.
+- Browser upload from Artist Workbench succeeds end to end:
+  - `POST /artist/series/:seriesId/episodes/:episodeId/images/upload-intents`
+    returns a presigned `PUT` intent.
+  - The browser can `PUT` the image object to the storage endpoint.
+  - `POST /artist/series/:seriesId/episodes/:episodeId/images/register`
+    creates an `EpisodeImage` row.
+  - `/viewer/:episodeId?seriesId=:seriesId` renders the uploaded image.
+
+## Browser E2E Gate
+
+The browser path is covered by:
+
+```powershell
+$env:FRONTEND_URL="http://localhost:3000"
+$env:API_BASE_URL="http://localhost:4000/api/v1"
+npm run test:e2e -- e2e/artist-storage-upload.spec.ts
+```
+
+The test logs in as a seeded ARTIST, uploads a 1x1 PNG through the workbench,
+asserts that the uploaded image appears in the viewer, and restores the
+episode's original image list in `finally`.
+
+Latest local MinIO browser rehearsal:
+
+- Date: 2026-07-09
+- Backend: `OBJECT_STORAGE_PROVIDER=s3`
+- Endpoint: `http://localhost:9000`
+- Bucket: `ktoon-episodes`
+- Result: PASS for upload intent, browser `PUT`, registration, viewer render,
+  and test data restore.
+
+Localhost public URLs must pass backend URL validation. The artist episode URL
+DTO allows `require_tld=false` so local MinIO URLs such as
+`http://localhost:9000/ktoon-episodes/...` are valid in rehearsal.
+
+## Production CORS/CDN Checklist
+
+Before switching staging or production to an S3-compatible provider, confirm
+the following items against the real frontend domain and bucket/CDN host.
+
+- Bucket CORS must use exact frontend origins. Do not use `*` in production.
+- Allowed methods must include `PUT`, `GET`, and `HEAD`.
+- Allowed request headers must include `Content-Type`. Add `x-amz-*` only when
+  the provider requires signed extension headers.
+- Exposed response headers should include `ETag` so browser uploads can be
+  diagnosed from the client side.
+- `S3_PUBLIC_BASE_URL` must point at the public CDN/object URL that readers can
+  fetch without credentials.
+- If the frontend switches any storage-backed artwork to `next/image`, add the
+  CDN host to the Next.js image remote configuration before rollout.
+- CDN cache rules must not cache failed upload responses or private presigned
+  URLs.
+- Run both the CLI rehearsal and browser E2E against staging credentials before
+  changing production traffic.
+
+Minimum staging commands:
+
+```powershell
+$env:OBJECT_STORAGE_PROVIDER="s3"
+$env:STORAGE_REHEARSAL_WRITE="true"
+$env:STORAGE_REHEARSAL_CHECK_PUBLIC_URL="true"
+npm run storage:rehearsal
+
+$env:FRONTEND_URL="https://staging.example.invalid"
+$env:API_BASE_URL="https://staging-api.example.invalid/api/v1"
+npm run test:e2e -- e2e/artist-storage-upload.spec.ts
+```
+
+Rollback path:
+
+1. Set `OBJECT_STORAGE_PROVIDER=local` or the previous working provider.
+2. Restart backend workers/API.
+3. Re-run `npm run storage:rehearsal`.
+4. Keep newly uploaded objects in the bucket until viewer references have been
+   checked and cleaned up.
 
 ## Rollback
 
